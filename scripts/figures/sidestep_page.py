@@ -70,6 +70,10 @@ def main():
     page = open(os.path.join(here, "sidestep_page.html")).read()
     style = re.search(r"<style>.*?</style>", open(os.path.join(ROOT, "docs", "b2w", "index.html")).read(), re.S).group(0)
     data = {"board": leaderboard(), "factorial": factorial(), "realism": realism()}
+    extra = os.path.join(ROOT, "docs", "sidestep", "route_orca.json")  # (scripts/bench/route_orca_numbers.py)
+    if os.path.exists(extra):
+        k = max(i for i, r in enumerate(data["board"]) if r["name"] == "ORCA")
+        data["board"].insert(k + 1, json.load(open(extra)))
     page = page.replace("<!--STYLE-->", style).replace("/*DATA*/", json.dumps(data, separators=(",", ":")))
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     open(OUT, "w").write(page)

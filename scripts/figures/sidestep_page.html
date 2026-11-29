@@ -96,6 +96,7 @@ figure img { width: 100%; border-radius: 10px; }
       <li><b>General vision-language models.</b> Given arrows for directions that are currently clear, the six models succeed in 24–42% of the episodes, and 29–38% of their episodes end in contact with a pedestrian.</li>
       <li><b>Predictive affordance interface.</b> The PAI raises the success of nine of ten models. The best model, Gemma 4 31B, rises from 34% to 62%, and its pedestrian contacts fall from 35% to 15%.</li>
       <li><b>References.</b> With the same inputs, a dynamic-window planner succeeds in 64% and ORCA in 67% of the episodes. Reinforcement-learning policies reach 66% with lidar, 68% with a depth camera and 71% with privileged state.</li>
+      <li><b>A planner with a remembered map.</b> Route-ORCA adds a map accumulated from the lidar and a shortest route to ORCA. It succeeds in 80% of the episodes, 12.5 points above ORCA [+5.2, +19.8] and 8.3 points above the privileged policy [+1.0, +15.6]. It reaches the goal in 12 of 24 construction-zone episodes, where ORCA reaches it in none. Its pedestrian contacts (15%) are not lower than ORCA's (10%).</li>
       <li><b>Realistic video in the loop.</b> With the PAI, success on realistic video is 58.3% against 61.5% on renders for Qwen3.5-27B and 58.9% against 61.5% for Gemma 4 31B; neither difference is significant. EgoActor-8B, which acts on raw images, falls from 15.6% to 8.3%.</li>
     </ul>
   </section>
@@ -256,6 +257,11 @@ figure img { width: 100%; border-radius: 10px; }
   <section id="limitations" class="col">
     <h2>Limitations</h2>
     <p class="prose">All results are in simulation. The PAI's inputs other than the camera tracker are ideal (the simulator's tracks and obstacles, exact depth and localization), and the simulation pauses while a model decides. Pedestrians follow a social-force model with scripted routes. The realism track uses one video model. Routes are short, and the benchmark covers one humanoid, one city and open models only.</p>
+  </section>
+
+  <section id="acknowledgments" class="col">
+    <h2>Acknowledgments</h2>
+    <p class="prose">This research is supported by the ERC for Smart Streetscapes, funded through NSF award EEC-2133516.</p>
   </section>
 
   <section id="cite" class="col">

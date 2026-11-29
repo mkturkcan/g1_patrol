@@ -773,6 +773,10 @@ tests/                           registration, tile capacity, passability and wa
 }
 ```
 
+## Acknowledgments
+
+This research is supported by the ERC for Smart Streetscapes, funded through NSF award EEC-2133516.
+
 ## License
 
 MIT, see [LICENSE](LICENSE). Files generated from the Isaac Lab project template keep their BSD-3-Clause notice.
