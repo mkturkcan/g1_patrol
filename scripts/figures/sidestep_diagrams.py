@@ -73,8 +73,8 @@ def topdown(s, x, y, w, h):
     cid = f"c{s.clip_id}"
     s.defs.append(f'<clipPath id="{cid}"><rect x="{x}" y="{y}" width="{w}" height="{h}" rx="4"/></clipPath>')
     s.rect(x, y, w, h, "white", sw=0)
-    scale, v, g, H = 46.0, 0.8, 0.6, 2.0
-    ox, oy = x + w * 0.44, y + h - 16
+    scale, v, g, H = 45.0, 0.8, 0.6, 2.0
+    ox, oy = x + w * 0.47, y + h - 16
     P = lambda mx, my: (ox + mx * scale, oy - my * scale)
     p0, u = (-0.95, 1.86), (0.9, 0.0)
     ink2, faint, ring = "#3c4043", "#EEF0F3", "#B4BAC2"
@@ -141,19 +141,19 @@ def topdown(s, x, y, w, h):
         add(f'<circle cx="{c[0]:.1f}" cy="{c[1]:.1f}" r="6.2" fill="#F7E6E8" stroke="#000" stroke-opacity="0.55" stroke-width="1.3" stroke-dasharray="2.4 1.9"/>')
         halo(c[0], c[1] - 12.5, f"{t:.0f} s", 8.6, color="#80868b")
     add(f'<circle cx="{a[0]:.1f}" cy="{a[1]:.1f}" r="7.2" fill="{FILL["pink"]}" stroke="#000" stroke-width="1.9"/>')
-    halo(a[0] - 11.5, a[1] + 0.5, "person", 9.6, anchor="end", color="#000", weight=500)
+    halo(a[0] - 10.5, a[1] + 0.5, "Pedestrian", 8.8, anchor="end", color="#000", weight=500)
     add(f'<circle cx="{ox:.1f}" cy="{oy:.1f}" r="8.2" fill="{FILL["orange"]}" stroke="#000" stroke-width="1.9"/>')
     add(f'<path d="M{ox - 3:.1f},{oy + 2:.1f} L{ox:.1f},{oy - 4:.1f} L{ox + 3:.1f},{oy + 2:.1f} z" fill="#000"/>')
-    halo(ox - 12.5, oy + 0.5, "robot", 9.6, anchor="end", color="#000", weight=500)
+    halo(ox - 12.5, oy + 0.5, "Robot", 9.2, anchor="end", color="#000", weight=500)
     halo(c2[0] + g * scale * 0.72, c2[1] + g * scale * 0.72 + 6, "0.6 m gap", 8.6, anchor="start", color=RED)
     # legend
-    lx, ly, lh = x + w - 88, y + h - 43, 12.6
-    add(f'<rect x="{lx - 7}" y="{ly - 9}" width="{89}" height="{3 * lh + 6.5}" rx="3" fill="#fff" fill-opacity="0.92" stroke="#DADCE0" stroke-width="1"/>')
+    lx, ly, lh = x + w - 82, y + h - 43, 12.6
+    add(f'<rect x="{lx - 7}" y="{ly - 9}" width="{83}" height="{3 * lh + 6.5}" rx="3" fill="#fff" fill-opacity="0.94" stroke="#DADCE0" stroke-width="1"/>')
     path(f"M{lx},{ly}h12", BLUE, 2.3, cap="butt")
     path(f"M{lx},{ly + lh}h12", "#AEB4BC", 1.5, "0.1 3.1")
     path(f"M{lx + 3.2},{ly + 2 * lh - 2.8}l5.6,5.6m0,-5.6l-5.6,5.6", RED, 1.8)
-    for k, lab in enumerate(("offered", "cut by forecast", "first conflict")):
-        add(f'<text x="{lx + 17}" y="{ly + k * lh + 0.5:.1f}" font-family="{FONT}" font-size="8.8" dominant-baseline="middle" fill="{ink2}">{lab}</text>')
+    for k, lab in enumerate(("Offered", "Truncated", "First conflict")):
+        add(f'<text x="{lx + 17}" y="{ly + k * lh + 0.5:.1f}" font-family="{FONT}" font-size="8.6" dominant-baseline="middle" fill="{ink2}">{lab}</text>')
     out.append("</g>")
     s.body.append("".join(out))
     s.rect(x, y, w, h, "none")
@@ -166,7 +166,7 @@ def split_image(s, a, b, x, y, w, h):
         s.defs[-1] = s.defs[-1].split(">", 1)[0] + f'><path d="{shape}"/></clipPath>'
     line(s, f"M{x + w * 0.56},{y}l{-w * 0.12},{h}", "#fff", 3)
     s.rect(x, y, w, h, "none")
-    for lx, lab, lw in ((x + 7, "render", 48), (x + w - 7 - 56, "transfer", 56)):
+    for lx, lab, lw in ((x + 7, "Render", 50), (x + w - 7 - 58, "Transfer", 58)):
         s.rect(lx, y + h - 24, lw, 17, "white", sw=1.5)
         s.text(lx + lw / 2, y + h - 15.5, lab, size=10.5)
 
@@ -174,10 +174,10 @@ def split_image(s, a, b, x, y, w, h):
 def teaser(icons, tmp):
     s = Svg(992, 470, icons)
     iw, ih, pad, gap = 146, 82, 12, 10
-    cards = (("sidewalk", "Open sidewalk", "5.0 to 2.6 m wide"), ("scaffold", "Sidewalk shed", "passage 2.4 to 1.25 m"),
-             ("construction", "Construction zone", "barriers and obstacles"), ("bottleneck", "Doorway", "stairs and entrances"),
-             ("crosswalk", "Crosswalk", "pedestrians cross the route"), ("plaza", "Plaza", "open space, crossing flows"))
-    groups = ((8, 4, "Sidewalk setup: goal about 14 m ahead"), (658, 2, "Crossing setup: goal 7 to 13 m away"))
+    cards = (("sidewalk", "Open sidewalk", "2.6 to 5.0 m walkway"), ("scaffold", "Sidewalk shed", "1.25 to 2.4 m passage"),
+             ("construction", "Construction zone", "Barriers & chicanes"), ("bottleneck", "Doorway", "Stairs & entrances"),
+             ("crosswalk", "Crosswalk", "Crossing pedestrian flow"), ("plaza", "Plaza", "Open multi-directional flow"))
+    groups = ((8, 4, "Sidewalk Setup (goal ≈ 14 m ahead)"), (658, 2, "Crossing Setup (goal 7 to 13 m)"))
     k = 0
     for gx, n, title in groups:
         s.group(gx, 8, 2 * pad + n * iw + (n - 1) * gap, 164, title, r=8)
@@ -189,8 +189,8 @@ def teaser(icons, tmp):
             s.text(x + iw / 2, 143, name, size=12.5, weight=500)
             s.text(x + iw / 2, 158, sub, size=10.6, color="#202124")
             k += 1
-    # the model's view through the interfaces
-    s.group(8, 186, 976, 214, "The model's view through the interfaces, and the realism track", r=8)
+    # action interfaces, forecast geometry, and visual realism
+    s.group(8, 186, 976, 214, "Action Interfaces, Motion-Forecast Geometry, and Closed-Loop Visual Realism", r=8)
     s.body[-1] = s.body[-1].replace('font-size="17"', 'font-size="14.5"')
     pw, ph = 226, 127
     px = [20 + j * (pw + 16) for j in range(4)]
@@ -199,15 +199,15 @@ def teaser(icons, tmp):
     topdown(s, px[2], 224, pw, ph)
     render, transfer = realism_pair(tmp)
     split_image(s, render, transfer, px[3], 224, pw, ph)
-    captions = (("VLMnav arrows", "directions clear in the depth image now"), ("Predictive affordance interface", "motions forecast to stay clear for 2 s"),
-                ("Anticipation from above", "directions against a person's forecast"), ("Realistic video in the loop", "the model acts on the streamed transfer"))
+    captions = (("VLMnav Arrows", "Static depth-clear directions"), ("Predictive Affordance Interface", "Trajectories clear over H = 2 s"),
+                ("Top-Down Forecast Geometry", "Candidate rays vs. pedestrian motion"), ("Closed-Loop Video Realism", "Policy acts on streamed transfer"))
     for x, (a, b) in zip(px, captions):
         s.text(x + pw / 2, 366, a, size=12.5, weight=500)
         s.text(x + pw / 2, 382, b, size=10.6, color="#202124")
-    # setup
-    chips = (("bot", "Unitree G1", "walking policy at 50 Hz", "orange"), ("camera", "Head camera", "640 × 360, 90° view", "lavender"),
-             ("layout-grid", "6 tile types", "10 difficulty levels", "yellow"), ("users", "4 to 20 people", "10 to 40% inattentive", "pink"),
-             ("cpu", "15 models", "33 configurations", "cyan"), ("chart-column", "192 episodes", "paired, per controller", "green"))
+    # setup chips
+    chips = (("bot", "Unitree G1", "50 Hz locomotion policy", "orange"), ("camera", "Head camera", "640 × 360, 90° FOV", "lavender"),
+             ("layout-grid", "6 tile types", "10 difficulty levels", "yellow"), ("users", "4 to 20 people", "10% to 40% inattentive", "pink"),
+             ("cpu", "15 models", "33 configurations", "cyan"), ("chart-column", "192 episodes", "paired per track", "green"))
     cw = (976 - 5 * 10) / 6
     for j, (icon, a, b, fill) in enumerate(chips):
         item2(s, round(8 + j * (cw + 10), 1), 414, round(cw, 1), 46, a, b, fill, icon)
@@ -232,40 +232,40 @@ def overview(icons, tmp):
     # simulation
     group(8, 10, 220, 430, "Simulation (Isaac Lab)")
     s.image(media("stills/crosswalk.jpg"), 20, 46, 196, 110)
-    s.text(118, 170, "New York street tile, 16 m × 10 m", size=10.6, color="#333")
-    for k, (icon, label, fill) in enumerate((("layout-grid", "6 tile types, 10 levels", "yellow"), ("users", "Pedestrians (social forces)", "cyan"),
-                                             ("dices", "Seeded episodes", "pink"), ("flag", "Goal per episode", "lavender"))):
+    s.text(118, 170, "New York street tile (16 m × 10 m)", size=10.6, color="#333")
+    for k, (icon, label, fill) in enumerate((("layout-grid", "6 tile types, 10 levels", "yellow"), ("users", "Social-force pedestrians", "cyan"),
+                                             ("dices", "Seeded paired episodes", "pink"), ("flag", "Episode goal", "lavender"))):
         item(20, 186 + 38 * k, 196, label, fill, icon)
     item(20, 352, 196, "Unitree G1 humanoid", "orange", "bot")
-    item(20, 398, 196, "Walking policy, 50 Hz", "green", "footprints")
+    item(20, 398, 196, "Locomotion policy (50 Hz)", "green", "footprints", size=11.8)
     s.arrow([(118, 398), (118, 384)])
     # observations
     group(258, 10, 176, 284, "Observations")
-    obs = (("camera", "Head camera"), ("layers", "Depth"), ("radar", "Lidar, 72 sectors"), ("users", "Person tracks"), ("map", "Roadway map"), ("flag", "Goal or instruction"))
+    obs = (("camera", "Head RGB camera"), ("layers", "Depth image"), ("radar", "LiDAR (72 sectors)"), ("users", "Pedestrian tracks"), ("map", "Roadway map"), ("flag", "Goal or instruction"))
     for k, (icon, label) in enumerate(obs):
-        item(270, 46 + 40 * k, 152, label, "lavender" if k < 5 else "pink", icon, size=12)
+        item(270, 46 + 40 * k, 152, label, "lavender" if k < 5 else "pink", icon, size=11.8)
     s.arrow([(228, 152), (256, 152)])
     # realism track
     s.rect(258, 314, 176, 126, "white", r=8, dash="7 4")
-    s.text(346, 334, "Realism track", size=14.5, weight=500)
+    s.text(346, 334, "Realism Track", size=14.5, weight=500)
     render, transfer = realism_pair(tmp)
     s.image(render, 270, 350, 66, 37, frame=False)
     s.rect(270, 350, 66, 37, "none", sw=2)
     s.image(transfer, 356, 350, 66, 37, frame=False)
     s.rect(356, 350, 66, 37, "none", sw=2)
     s.arrow([(337, 368.5), (354.5, 368.5)], sw=2)
-    s.text(346, 404, "causal video model, streamed", size=10.6, color="#202124")
-    s.text(346, 419, "into the control loop", size=10.6, color="#202124")
+    s.text(346, 404, "Causal video model,", size=10.6, color="#202124")
+    s.text(346, 419, "streamed in control loop", size=10.6, color="#202124")
     s.arrow([(346, 294), (346, 312.5)], dash="5 4")
     s.arrow([(434, 377), (462, 377)], dash="5 4")
     # interface
-    group(464, 10, 250, 430, "Interface")
-    item(476, 46, 226, "Native output or named actions", "yellow", "message-square", size=12)
-    item(476, 84, 226, "VLMnav arrows: clear now", "yellow", "navigation", size=12)
+    group(464, 10, 250, 430, "Action Interface")
+    item(476, 46, 226, "Native output or named actions", "yellow", "message-square", size=11.8)
+    item(476, 84, 226, "VLMnav arrows (static depth)", "yellow", "navigation", size=11.8)
     s.rect(476, 124, 226, 304, "white")
-    s.text(589, 143, "Predictive affordance interface", size=12.5, weight=500)
+    s.text(589, 143, "Predictive Affordance Interface", size=12.5, weight=500)
     tx = [484 + k * 53.5 for k in range(4)]
-    for x, name in zip(tx, ("depth", "lidar", "map", "forecast")):
+    for x, name in zip(tx, ("depth", "LiDAR", "map", "forecast")):
         s.rect(x, 158, 49.5, 24, "green" if name != "forecast" else "pink", sw=2)
         s.text(x + 24.75, 170.5, name, size=10.8)
     cx = [x + 24.75 for x in tx]
@@ -277,36 +277,36 @@ def overview(icons, tmp):
     s.text(589, 217.5, "min", size=9.8)
     s.arrow([(589, 228), (589, 240.5)], sw=2)
     s.image(os.path.join(VIEWS, "r0_t003.5.jpg"), 489, 242, 200, 112.5)
-    s.text(589, 370, "arrows end where the forecast", size=10.6, color="#202124")
-    s.text(589, 384, "predicts a conflict within 2 s", size=10.6, color="#202124")
+    s.text(589, 370, "Arrows truncated at first", size=10.6, color="#202124")
+    s.text(589, 384, "predicted conflict (H = 2 s)", size=10.6, color="#202124")
     s.rect(486, 396, 206, 24, "lavender", sw=2)
-    s.text(589, 408.5, "prompt: clear distance per arrow", size=10.8)
+    s.text(589, 408.5, "Prompt: clearance per option", size=10.8)
     s.arrow([(434, 152), (462, 152)])
     # decision maker
-    group(744, 10, 248, 430, "Decision maker")
-    s.text(756, 58, "Foundation models (15)", size=12, weight=500, anchor="start")
-    fam = (("Navigation and VLA models", ["EgoActor-8B, InternVLA-N1,", "LightNav-0, CityWalker"]),
-           ("Embodied reasoning models", ["MiMo-Embodied-7B, Embodied-R1.5-8B,", "UnifoLM-ER-1-4B, Hy-Embodied-VLM-1.0"]),
-           ("General vision-language models", ["Qwen3.5-9B, 27B, 122B-A10B, Qwen3.8-27B,", "Qwen3.8-Flash-Next, Gemma 4 31B"]))
+    group(744, 10, 248, 430, "Decision Maker")
+    s.text(756, 58, "Foundation Models (15)", size=12, weight=500, anchor="start")
+    fam = (("Navigation & VLA Models", ["EgoActor-8B, InternVLA-N1,", "LightNav-0, CityWalker"]),
+           ("Embodied Reasoning Models", ["MiMo-Embodied-7B, Embodied-R1.5-8B,", "UnifoLM-ER-1-4B, Hy-Embodied-VLM-1.0"]),
+           ("General Vision-Language Models", ["Qwen3.5 (9B, 27B, 122B), Qwen3.8-27B,", "Qwen3.8-Flash-Next, Gemma 4 31B"]))
     y = 68
     for name, lines in fam:
-        item2(s, 756, y, 224, 52, name, lines, "cyan", size=11.2, small=10.2)
+        item2(s, 756, y, 224, 52, name, lines, "cyan", size=11.0, small=9.8)
         y += 57
     item(756, y, 224, "Game agent: GameScaling-9B", "cyan", h=26, size=11)
-    s.text(756, 290, "References on the same episodes", size=12, weight=500, anchor="start")
-    item2(s, 756, 302, 224, 54, "Rules and planners", ["goal seeker, fixed rule,", "dynamic window, ORCA"], "green", size=12, small=10.2)
-    item2(s, 756, 362, 224, 54, "Reinforcement-learning policies", ["privileged state, lidar,", "depth camera"], "green", size=12, small=10.2)
+    s.text(756, 290, "Reference Controllers", size=12, weight=500, anchor="start")
+    item2(s, 756, 302, 224, 54, "Rules & Classical Planners", ["Blind seeker, fixed rule, DWA,", "ORCA, Route-ORCA"], "green", size=11.5, small=10.2)
+    item2(s, 756, 362, 224, 54, "Reinforcement-Learning Policies", ["Privileged state, onboard LiDAR,", "onboard depth camera"], "green", size=11.5, small=10.2)
     s.arrow([(714, 225), (742, 225)])
     # the command closes the loop
     s.arrow([(868, 440), (868, 478), (160, 478), (160, 442)])
-    s.text(514, 494, "velocity command (forward, lateral, yaw rate); the simulation pauses while the model decides", size=11.5, color="#333")
+    s.text(514, 494, "Velocity command (forward, lateral, yaw rate); simulation pauses during inference", size=11.5, color="#333")
     # evaluation
     group(8, 516, 984, 76, "")
     s.body.pop()
     s.text(74, 554, "Evaluation", size=14.5, weight=500)
-    item(140, 539, 304, "Outcome: goal, contacts, roadway, time-out", "orange", "circle-check", size=12)
-    item(456, 539, 268, "Contact attribution: view and approach", "orange", "scan-eye", size=12)
-    item(736, 539, 244, "192 paired episodes, 95% intervals", "orange", "chart-column", size=12)
+    item(140, 539, 304, "Outcomes: success, contact, roadway, timeout", "orange", "circle-check", size=11.5)
+    item(456, 539, 268, "Contact attribution: FOV & closing speed", "orange", "scan-eye", size=11.5)
+    item(736, 539, 244, "192 paired episodes, 95% Wilson CIs", "orange", "chart-column", size=11.5)
     s.arrow([(50, 440), (50, 514.5)])
     return s
 

@@ -1,1 +1,1 @@
-{"name": "Route-ORCA", "iface": "PAI inputs", "family": "ref", "succ": [80, 73, 85], "ped": [15, 10, 20], "sidewalk": 74, "crossing": 85, "clear": null, "lang_sidewalk": null, "lang_crossing": null, "lang_ped": null}
+{"name": "Route-ORCA", "iface": "PAI inputs", "family": "ref", "succ": [80, 73, 85], "ped": [15, 10, 20], "sidewalk": 74, "crossing": 85, "clear": [13, 9, 19], "lang_sidewalk": null, "lang_crossing": null, "lang_ped": null}

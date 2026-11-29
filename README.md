@@ -1,6 +1,6 @@
 # G1 Patrol: Humanoid Navigation in Dense Urban Pedestrian Environments
 
-Mehmet Kerem Turkcan · [Project page](https://mehmetkeremturkcan.com/g1_patrol/) · [B2-W page](https://mehmetkeremturkcan.com/g1_patrol/b2w/)
+Mehmet Kerem Turkcan · [Project page](https://mehmetkeremturkcan.com/g1_patrol/) · [B2-W page](https://mehmetkeremturkcan.com/g1_patrol/b2w/) · [Sidestep page](https://mehmetkeremturkcan.com/g1_patrol/sidestep/)
 
 This repository contains the simulation environments, training configurations and evaluation tools for goal-directed
 navigation of a Unitree G1 humanoid in dense urban pedestrian environments. A procedurally generated suite of New
@@ -622,6 +622,44 @@ all contacts with the capsules (setup of Table B1).*
 | Fused + shield, fine-tuned | 57.0 | 55.7 | – | 0.4 | 0.3 | – | 1.7 |
 <!-- /table:b2w_people -->
 
+## Sidestep: Closed-Loop Humanoid Navigation Benchmark
+
+[Project page](https://mehmetkeremturkcan.com/g1_patrol/sidestep/) · [Preprint (PDF)](docs/sidestep/sidestep.pdf) · [Supplement (PDF)](docs/sidestep/sidestep_supp.pdf)
+
+Sidestep evaluates 15 open foundation models (33 model-interface configurations) across specialized navigation models,
+humanoid VLAs, embodied reasoning models, a game agent, and general vision-language models. All models steer the
+simulated Unitree G1 humanoid through the NYC street tiles from its egocentric head camera ($640 \times 360$,
+$90^\circ$ FOV, animated pedestrians) against classical planners and sensor-trained RL policies on identical seeded
+episodes (192 paired test episodes per track across *Sidewalk* and *Crossing* setups). A causal video realism track
+streams Cosmos3-Nano-Sim-Transfer directly inside the control loop.
+
+Key findings from the [preprint](docs/sidestep/sidestep.pdf) (goal track, 192 paired test episodes; 95% Wilson CIs):
+
+- **Specialized navigation models fail even without crowds.** CityWalker (5%), LightNav-0 (5%), InternVLA-N1 (9% and
+  10%), and EgoActor-8B (14%) all trail a perception-free blind goal seeker (19%). Removing pedestrians raises the blind
+  goal seeker to 58%, whereas the four tested navigation models remain between 7% and 22%, failing mainly via structure
+  collisions, roadway intrusions, and time-outs.
+- **General VLMs perceive pedestrians but do not anticipate their motion.** Behind VLMnav's static depth arrows, general
+  VLMs reach 24% to 42% success and fail predominantly via pedestrian collisions (29% to 38%), even though offline
+  probes show Qwen3.5-27B and Gemma 4 31B localize nearby pedestrians (68% and 69% balanced accuracy) and classify
+  walking direction (59% and 61%) well above chance.
+- **Predictive affordance interface (PAI).** Restricting candidate actions using 2 s constant-velocity collision
+  forecasts lifts 9 of 10 models across all four cells (raising Gemma 4 31B from 34% to 62% and cutting pedestrian
+  collisions from 35% to 15%). A resolution-IV $2^{6-2}$ fractional factorial (6,144 episodes) attributes the largest
+  main effect to motion anticipation (+8.6 pp success; halving pedestrian contact from 32.0% to 15.9%), whereas verbal
+  avoidance prompting yields no gain (−0.9 pp).
+- **Classical planners, Route-ORCA, and RL references.** On identical inputs, DWA achieves 64%, ORCA 67%, RL students
+  66% (LiDAR) and 68% (depth), privileged RL 71%, and map-accumulating Route-ORCA 80% (+12.5 pp over ORCA; solving
+  12/24 construction zones vs. ORCA's 0/24, though pedestrian contacts remain 15%). Switching to an onboard monocular
+  camera tracker erases the reactive planners' lead over PAI-guided VLMs, while doubling crowd density beyond the RL
+  training range drops privileged RL by 22 pp and eliminates all RL advantages over PAI-guided VLMs.
+- **Closed-loop visual realism.** Streaming photorealistic video transfers inside the control loop yields statistically
+  equivalent success for PAI-guided VLMs within ±10 pp (Qwen3.5-27B: 58.3% vs. 61.5%; Gemma 4 31B: 58.9% vs. 61.5%)
+  and does not rescue specialized navigation policies (CityWalker: 4.7% vs. 5.2%; EgoActor-8B: 8.3% vs. 15.6%), while
+  softened curb boundaries increase roadway intrusions for CityWalker (+12.0 pp) and LightNav-0 (+6.8 pp).
+
+Benchmark code and evaluation assets will be made public.
+
 ## Installation
 
 Requirements: Linux, an NVIDIA RTX GPU, Python 3.12, Isaac Sim 6.1 and Isaac Lab 3.0 (`release/3.0.0`).
@@ -739,6 +777,7 @@ src/g1_patrol/
         ├── config/g1/           NYC teacher and student configurations, PPO and distillation settings
         └── config/b2w/          B2-W teacher and student configurations
 src/g1_patrol/b2w.py             B2-W geometry, sensors, command ranges, controller ranges (shared with the robot)
+src/g1_patrol/bench/             Sidestep protocol (setups, tracks, metrics), model adapters, episode bookkeeping
 src/g1_patrol/{route,heightmap,shield,controller_model}.py
                                  route following, height map, safety shield, controller model (run on the robot too)
 scripts/
@@ -752,10 +791,16 @@ scripts/
 ├── stress_nav.py                navigation evaluation with degraded sensors, pedestrians or robot
 ├── reproduce/                   training and evaluation of the released policies (seeds, schedules, overrides)
 ├── b2w/                         B2-W evaluation, export, controller identification, replay, benchmark
+├── bench/                       Sidestep: run.py (foundation models), run_policy.py (RL policies), report.py,
+│                                contacts.py, crowd.py (paired comparisons), ablations.py, behavior.py, figures.py,
+│                                transfer_settings.py, readme_table.py, make_paper.sh, cosmos_frame_server.py,
+│                                sim_transfer_frame_server.py (Cosmos3-Nano-Sim-Transfer via vLLM-Omni),
+│                                internvla_dual_server.py; envs/ (conda envs of models with their own code)
 ├── demo/                        RTX rendering with animated pedestrians (nyc_demo.py; b2w_demo.py with Unitree's
 │                                B2-W model) and a check of the dressing for coincident faces (check_dressing.py)
 └── figures/                     result tables (build_results.py), diagrams and overview video
 docs/                            project page (GitHub Pages); docs/b2w: the B2-W page
+paper/sidestep/                  Sidestep report (LaTeX; tables and figures from scripts/bench/make_paper.sh)
 DEPLOYMENT.md                    policy interfaces, rates, frames and the assumptions of the simulation
 deploy/b2w/                      B2-W robot software (launch file, ROS 2 nodes, shield, planner), released policies,
                                  install script, a simulated B2-W for testing the stack (sim/)
