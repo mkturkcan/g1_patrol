@@ -626,6 +626,9 @@ all contacts with the capsules (setup of Table B1).*
 
 [Project page](https://mehmetkeremturkcan.com/g1_patrol/sidestep/) · [Preprint (PDF)](docs/sidestep/sidestep.pdf) · [Supplement (PDF)](docs/sidestep/sidestep_supp.pdf)
 
+Code, experiments and the script behind every figure: [SIDESTEP.md](SIDESTEP.md). Logs of every run:
+[Hugging Face](https://huggingface.co/datasets/mehmetkeremturkcan/sidestep-logs). Pedestrian animation and MetaHuman import: [PEOPLE.md](PEOPLE.md).
+
 Sidestep evaluates 15 open foundation models (33 model-interface configurations) across specialized navigation models,
 humanoid VLAs, embodied reasoning models, a game agent, and general vision-language models. All models steer the
 simulated Unitree G1 humanoid through the NYC street tiles from its egocentric head camera ($640 \times 360$,
@@ -800,7 +803,7 @@ scripts/
 │                                B2-W model) and a check of the dressing for coincident faces (check_dressing.py)
 └── figures/                     result tables (build_results.py), diagrams and overview video
 docs/                            project page (GitHub Pages); docs/b2w: the B2-W page
-paper/sidestep/                  Sidestep report (LaTeX; tables and figures from scripts/bench/make_paper.sh)
+paper/sidestep_bench/            Sidestep paper (LaTeX; numbers, tables and figures from scripts/bench/cvpr_numbers.py)
 DEPLOYMENT.md                    policy interfaces, rates, frames and the assumptions of the simulation
 deploy/b2w/                      B2-W robot software (launch file, ROS 2 nodes, shield, planner), released policies,
                                  install script, a simulated B2-W for testing the stack (sim/)
