@@ -1,0 +1,264 @@
+\section{Named actions of the general vision-language models}
+\label{app:actions}
+
+Through their named actions, the general vision-language models choose one of the actions in
+Table~\ref{tab:actions} at each decision.
+
+\begin{table}[h]
+\centering
+\caption{Named actions of the general vision-language models and their velocity commands (forward, lateral to the left,
+yaw rate to the left), held for 0.5\,s.}
+\label{tab:actions}
+\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Action & $v_x$ (m/s) & $v_y$ (m/s) & $\omega$ (rad/s) \\
+\midrule
+\rows{tables/actions_rows.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Planned comparisons}
+\label{app:comparisons}
+
+Each table is one family of comparisons planned for the main evaluation of the native interfaces and VLMnav, on the
+same episodes (rendered frames, 96 episodes per cell); the comparisons across controllers in Sec.~5.1 of the paper are
+separate and exploratory.
+$\Delta$SR: paired difference in success rate (percentage points, 95\% bootstrap interval); $\Delta$Prog: paired
+difference in progress; $p$: exact McNemar test of the success difference, Holm-adjusted within the table. L, M, G:
+language, marker and goal tracks.
+
+\newcommand{\comparisontable}[3]{%
+\begin{table}[h]
+\centering
+\caption{#1}
+\label{#2}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llc c c c c@{}}
+\toprule
+Comparison & Setup & Track & $n$ & $\Delta$SR & $\Delta$Prog & $p$ \\
+\midrule
+\rows{#3}
+\bottomrule
+\end{tabular}
+\end{table}}
+
+\newcommand{\comparisonlongtable}[3]{%
+{\small
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{@{}llc c c c c@{}}
+\caption{#1}\label{#2}\\
+\toprule
+Comparison & Setup & Track & $n$ & $\Delta$SR & $\Delta$Prog & $p$ \\
+\midrule
+\endfirsthead
+\caption[]{#1 (continued)}\\
+\toprule
+Comparison & Setup & Track & $n$ & $\Delta$SR & $\Delta$Prog & $p$ \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\rows{#3}
+\end{longtable}}}
+
+\comparisontable{Interface: navigability prompting against the same model with named actions.}{tab:cmp-interface}{tables/comparisons_interface_rows.tex}
+\comparisontable{Scaffold: a model behind navigability prompting against the same arrows chosen by a fixed rule.}{tab:cmp-scaffold}{tables/comparisons_scaffold_rows.tex}
+\comparisonlongtable{Baselines: each model against walking straight (language and marker tracks) or the blind goal seeker
+(goal track).}{tab:cmp-baseline}{tables/comparisons_baseline_rows.tex}
+\comparisontable{Specialist: each model on the goal track against the privileged policy.}{tab:cmp-specialist}{tables/comparisons_specialist_rows.tex}
+\comparisontable{Pretraining: GameScaling-9B-S3 against its base model, Qwen3.5-9B, with the same prompt
+interface.}{tab:cmp-pretraining}{tables/comparisons_pretraining_rows.tex}
+
+\section{Reliability}
+\label{app:reliability}
+
+The simulation is deterministic given the seed, so a policy without sampling plays every episode identically when run
+again, and a model that samples its answers (temperature 0.7) differs only through its sampling.
+Table~\ref{tab:replicate} compares the contact-logged replicate (Section~\ref{sec:people}) with the main runs on the
+same episodes. The baselines and the privileged policy reproduce every episode exactly. The second run of Qwen3.5-27B + VLMnav
+differs from the first in success by $+2$ $[-5, +9]$ and $-1$ $[-7, +6]$ points on the Sidewalk goal and language
+tracks, and by $-16$ $[-26, -5]$ and $-7$ $[-17, +1]$ on the Crossing goal and language tracks (Holm-adjusted $p \ge
+0.07$). The second run's inference server split the model over two GPUs, the first one's ran it on one, and the decision
+distributions of the two runs differ (second and first run: waiting in 23\% and 15\% of Crossing goal decisions,
+45\% and 51\% of Sidewalk goal decisions). A third run on two GPUs (the factorial's plain corner) agrees with the second
+within \retestSameServerQwen{} points on the goal track, so the differences come mostly from the server configuration,
+amplified by the closed loop, rather than from sampling alone.
+Differences of this size between two models in a single cell should therefore be read with their intervals, and the
+analysis variants of this model are compared with the second run.
+
+\begin{table*}[h]
+\centering
+\caption{Replicate against main runs, same episodes. Columns as in Table~\ref{tab:teacher} (replicate minus main
+run).}
+\label{tab:replicate}
+\scriptsize
+\setlength{\tabcolsep}{2.4pt}
+\begin{tabular}{@{}lll c ccc c ccc c@{}}
+\toprule
+& & & & \multicolumn{4}{c}{Success} & \multicolumn{4}{c}{Pedestrian contact} \\
+\cmidrule(lr){5-8}\cmidrule(l){9-12}
+Model & Setup & Track & $n$ & Main & Replicate & $\Delta$ & $p$ & Main & Replicate & $\Delta$ & $p$ \\
+\midrule
+\rows{tables/replicate_rows.tex}
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{Contact geometry}
+\label{app:contacts}
+
+Figure~\ref{fig:contacts} shows where the contacted pedestrian was at the robot's last decision before each
+contact, and Table~\ref{tab:contacts_all} who was involved, for every model with contact records.
+
+\begin{figure*}[h]
+\centering
+\includegraphics[width=\textwidth]{figures/contacts.pdf}
+\caption{Where the pedestrian a robot contacted was when the robot last decided before the contact, in the robot's frame
+(both setups and tracks pooled; shaded: the head camera's horizontal field of view). Stand still, Walk straight, the
+fixed rule, InternVLA-N1 and the privileged policy: the main runs; Qwen3.5-27B + VLMnav: its contact-logged replicate. $n$:
+contacts; in view: within the field of view at the last decision.}
+\label{fig:contacts}
+\end{figure*}
+
+\begin{table}[h]
+\centering
+\caption{Pedestrian contacts by who was involved, every model with contact records (as Table~\ref{tab:contacts}).}
+\label{tab:contacts_all}
+\scriptsize
+\setlength{\tabcolsep}{1.6pt}
+\begin{tabular}{@{}ll c ccc@{}}
+\toprule
+Model & Setup & $n$ & Att. & Closed & View \\
+\midrule
+\rows{tables/contacts_all_rows.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Attentive crowd}
+\label{app:crowd}
+
+Table~\ref{tab:crowd} repeats the test episodes with a crowd in which every pedestrian perceives the robot and steps
+around it.
+
+\begin{table*}[h]
+\centering
+\caption{The same episodes with the benchmark's crowd, of whom 10\% to 40\% do not perceive the robot, and with a crowd in
+which every pedestrian perceives it (96 episodes per cell; for Qwen3.5-27B + VLMnav, the benchmark-crowd run is its
+replicate, served as the attentive-crowd run). Columns as in Table~\ref{tab:teacher} (attentive crowd minus benchmark
+crowd).}
+\label{tab:crowd}
+\scriptsize
+\setlength{\tabcolsep}{2.4pt}
+\begin{tabular}{@{}lll c ccc c ccc c@{}}
+\toprule
+& & & & \multicolumn{4}{c}{Success} & \multicolumn{4}{c}{Pedestrian contact} \\
+\cmidrule(lr){5-8}\cmidrule(l){9-12}
+Model & Setup & Track & $n$ & Bench. & Attent. & $\Delta$ & $p$ & Bench. & Attent. & $\Delta$ & $p$ \\
+\midrule
+\rows{tables/crowd_rows.tex}
+\bottomrule
+\end{tabular}
+\end{table*}
+
+
+
+\section{Ablations}
+\label{app:ablations}
+
+Table~\ref{tab:ablations} gives early ablations of the native-interface setup on one cell (Sidewalk language
+track, seed 1).
+
+\begin{table}[h]
+\centering
+\caption{Ablations on the Sidewalk language track, seed 1 (32 episodes; the same episodes as the main run). SR, Ped
+with 95\% Wilson intervals; $\Delta$Prog: paired difference in progress to the main configuration, 95\% bootstrap
+interval. Lat: mean seconds per decision.}
+\label{tab:ablations}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}l ccccc c c@{}}
+\toprule
+Variant & SR & Ped & Str & Road & Prog & $\Delta$Prog & Lat \\
+\midrule
+\rows{tables/ablation_rows.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Outcomes by tile and difficulty}
+\label{app:kinds}
+
+Tables~\ref{tab:kinds} and~\ref{tab:levels} break the outcomes of the main evaluation down by tile type and by
+difficulty level.
+
+\begin{table}[h]
+\centering
+\caption{Success rate (SR) and contact rate (pedestrian, structure or roadway; C) per tile type, rendered frames, each
+model on its main track (L: language, G: goal). 24 episodes per sidewalk-setup tile type and 48 per crossing-setup
+tile type, so 95\% Wilson intervals extend at most 19 and 14 points to either side. Percentages.}
+\label{tab:kinds}
+\small
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}ll cc cc cc cc cc cc@{}}
+\toprule
+& & \multicolumn{2}{c}{Sidewalk} & \multicolumn{2}{c}{Shed} & \multicolumn{2}{c}{Construction} & \multicolumn{2}{c}{Doorway}
+& \multicolumn{2}{c}{Crosswalk} & \multicolumn{2}{c}{Plaza} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}\cmidrule(lr){9-10}\cmidrule(lr){11-12}\cmidrule(l){13-14}
+Model & Track & SR & C & SR & C & SR & C & SR & C & SR & C & SR & C \\
+\midrule
+\rows{tables/kinds_rows.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{Success rate (SR) and contact rate (C) by difficulty level, rendered frames, both setups pooled, each model on
+its main track. Levels narrow walkways and add pedestrians and obstacles (Section~\ref{sec:benchmark}); 72, 68 and 52
+episodes per model in the three bins, so 95\% Wilson intervals extend at most 11, 12 and 13 points to either side.
+Percentages.}
+\label{tab:levels}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}ll cc cc cc@{}}
+\toprule
+& & \multicolumn{2}{c}{Levels 1 to 3} & \multicolumn{2}{c}{Levels 4 to 7} & \multicolumn{2}{c}{Levels 8 to 10} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(l){7-8}
+Model & Track & SR & C & SR & C & SR & C \\
+\midrule
+\rows{tables/levels_rows.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Order of the arrows}
+\label{app:numbering}
+
+With navigability prompting, the numbers given to the arrows matter. Table~\ref{tab:numbering} repeats the runs with the
+clear directions numbered from right to left (1: the rightmost) instead of outward from straight ahead (1: straight
+ahead, then $10^\circ$ left, $10^\circ$ right, \ldots), on the same episodes. We chose the outward order after a
+comparison on separate episodes (seed 7), before the runs reported in the main text.
+
+\begin{table*}[h]
+\centering
+\caption{Navigability prompting with the arrows numbered outward from straight ahead (the default) and from right to
+left, same episodes. Columns as in Table~\ref{tab:teacher} (right to left minus outward).}
+\label{tab:numbering}
+\scriptsize
+\setlength{\tabcolsep}{2.0pt}
+\begin{tabular}{@{}lll c ccc c ccc c@{}}
+\toprule
+& & & & \multicolumn{4}{c}{Success} & \multicolumn{4}{c}{Pedestrian contact} \\
+\cmidrule(lr){5-8}\cmidrule(l){9-12}
+Model & Setup & Track & $n$ & Outward & R.\ to l. & $\Delta$ & $p$ & Outward & R.\ to l. & $\Delta$ & $p$ \\
+\midrule
+\rows{tables/numbering_rows.tex}
+\bottomrule
+\end{tabular}
+\end{table*}
+
+

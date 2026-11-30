@@ -1,0 +1,47 @@
+\section{The \bench Benchmark}
+\label{sec:benchmark}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/overview.pdf}
+\caption{\textbf{Closed-loop architecture of \bench.} At each decision step, Isaac Lab renders egocentric RGB observations and provides auxiliary sensor streams (depth, 72-sector LiDAR, pedestrian tracks, and a roadway map) as permitted by the controller or interface. An action interface formats inputs into native prompts, static VLMnav arrows, or \PAI{} affordances that take the minimum clearance over depth, LiDAR, roadway map, and a 2\,s pedestrian motion forecast (Sec.~\ref{sec:interface}). On the realism track (dashed), a causal video model translates the camera stream before policy inference. Returned velocity commands are tracked by a frozen 50\,Hz locomotion policy across identical seeded episodes.}
+\label{fig:overview}
+\end{figure*}
+
+\paragraph{Robot embodiment and control.}
+\bench simulates a Unitree G1 humanoid in Isaac Lab~\cite{isaaclab} (PhysX) equipped with a frozen, learned locomotion policy that tracks planar velocity commands at 50\,Hz: forward velocity $v_x \in [-0.4, 1.0]$\,m/s, lateral velocity $v_y \in [-0.15, 0.15]$\,m/s, and yaw rate $\omega \in [-1, 1]$\,rad/s. All evaluated foundation models and reference controllers operate within this identical velocity-command space; none actuates joints directly. Egocentric observations come from an RTX ray-traced head camera mounted 1.2\,m above ground ($640 \times 360$, $90^\circ$ horizontal field of view), with pedestrians rendered as articulated animated characters (Figs.~\ref{fig:teaser} and~\ref{fig:overview}). To decouple decision quality from hardware throughput, the simulator pauses during model inference; closed-loop latency sensitivity is analyzed separately in the supplement.
+
+\paragraph{Environments, crowd dynamics, and task tracks.}
+Episodes execute on procedurally generated $16 \times 10$\,m New York City street tiles spanning six urban topologies across ten difficulty levels. The \emph{Sidewalk} setup comprises open sidewalks, sidewalk sheds, construction zones, and doorways (goal $\approx 14$\,m ahead); the \emph{Crossing} setup comprises crosswalks and open plazas (goal 7 to 13\,m across). Increasing difficulty narrows walkable corridors (open sidewalks from 5.0 to 2.6\,m; shed passages from 2.4 to 1.25\,m), adds static street furniture, and scales pedestrian density from 4 to 20 agents per tile. Pedestrians follow walking paths governed by a social-force model~\cite{helbing1995social}, timed predominantly to cross the robot's path. Between 90\% (level~1) and 60\% (level~10) of pedestrians notice and yield around the robot; the remaining 10\% to 40\% model distracted pedestrians who react only within 1\,m. We evaluate two task tracks: the \emph{goal} track supplies relative goal coordinates (analogous to odometry plus a map), whereas the \emph{language} track provides only a verbal task description. Both tracks instruct the agent that contacting any person or structure, or stepping into the roadway outside a crosswalk, terminates the episode in failure.
+
+\paragraph{Episode protocol and metrics.}
+An episode terminates upon crossing the goal line (\emph{success}), footprint overlap with a pedestrian (\emph{pedestrian contact}) or static obstacle (\emph{structure contact}), leaving the walkway into traffic (\emph{roadway entry}), falling, or exceeding 40\,s (\emph{time-out}). Each seed instantiates 32 parallel environments with fixed tile geometry, difficulty level, start and goal poses, and initial pedestrian trajectories, ensuring paired evaluation across controllers (pedestrians exiting a tile re-enter on stochastically sampled paths during rollout). Beyond outcome rates, we measure pedestrian contacts per 10\,m traveled, fraction of episode duration spent within 0.5\,m (body-to-body) of any pedestrian, and personal-space success (reaching the goal while maintaining $\ge 0.5$\,m separation throughout). For every pedestrian contact, \bench attributes geometry and agency: whether the pedestrian lay inside the camera's $90^\circ$ horizontal field of view at the last decision (ignoring occlusion) and whether the robot actively closed the gap (robot closing speed exceeding the pedestrian's).
+
+\paragraph{Experimental protocol and statistical inference.}
+Each setup-track pair forms one evaluation cell. Interface development used held-out development seeds 7 and 8 (64 episodes per cell), while all primary results come from test seeds 1 to 3 (96 episodes per cell; 192 per track), supplemented by independent replication seeds 4 to 6 for planned replication studies and fixed-rule comparisons. To control researcher degrees of freedom, primary confirmatory hypotheses (interface selection, the goal-track factorial, cross-model \PAI{} lifts, onboard tracker comparisons, doubled-crowd robustness, and core realism comparisons) were pre-specified prior to test evaluation; remaining analyses (such as cross-controller leaderboard comparisons and exploratory realism arms) are explicitly labeled as exploratory (full registry in the supplement). Proportions are reported with 95\% Wilson score intervals~\cite{wilson1927probable}. Paired contrasts between conditions on identical episodes use 95\% bootstrap confidence intervals~\cite{efron1993bootstrap} and exact McNemar tests~\cite{mcnemar1947note}, with Holm-Bonferroni adjustment~\cite{holm1979simple} within each planned family. When pooling across the goal and language tracks (which share underlying scenes), confidence intervals resample whole scenes and significance tests permute conditions within scenes. Code and benchmark assets will be made public.
+
+\paragraph{Controllers and reference baselines.}
+We benchmark \numModels{} open foundation models across \numConfigs{} model-interface configurations (details in the supplement): a game-pretrained embodied agent~\cite{zhang2026scaling}, specialized navigation and humanoid VLA models~\cite{bai2026egoactor,wei2025internvlan1,wang2026lightnav,liu2025citywalker}, embodied reasoning VLMs~\cite{hao2025mimoembodied,yuan2026embodiedr15,unitree2026unifolmer,wang2026hyembodied}, and general VLMs (Qwen3.5 9B/27B/122B~\cite{qwen2026qwen35}, Qwen3.8~\cite{qwen2026qwen38,qwen2026flashnext}, Gemma~4~\cite{gemma2026gemma4}). Specialized models run through their native interfaces faithfully reproduced from their published protocols; VLMs are evaluated via discrete named actions, VLMnav's static depth arrows~\cite{goetting2024vlmnav}, and \PAI{} (Sec.~\ref{sec:interface}). Reference controllers comprise kinematic sanity checks (standing still, walking straight, blind goal seeker), a deterministic heuristic choosing the clear arrow closest to the goal bearing (under VLMnav or \PAI), and three classical planners without RGB vision using \PAI's LiDAR, map, and tracks: a dynamic-window planner (DWA~\cite{fox1997dwa}), ORCA~\cite{vandenberg2011orca}, and a map-accumulating Route-ORCA variant (Sec.~\ref{sec:rule}). We also evaluate an in-distribution RL teacher observing privileged state (ten nearest pedestrians and 72 obstacle sectors) alongside two student policies distilled from it for the robot's onboard LiDAR or depth camera. All foundation models are evaluated zero-shot, whereas RL policies are trained in distribution on the benchmark's tile generators and crowd dynamics. Table~\ref{tab:inputs} summarizes the observation and control interfaces across families.
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Observation modalities and control periods on the goal track.} Tracks: 360$^\circ$ pedestrian positions and velocities. ($\checkmark$): InternVLA-N1 back-projects waypoints with depth; privileged RL uses 72 geometric obstacle sectors in place of raw LiDAR. Distilled RL students sense pedestrians via the geometric capsules used during training.}
+\label{tab:inputs}
+\scriptsize
+\setlength{\tabcolsep}{1.8pt}
+\begin{tabular}{@{}lcccccccc@{}}
+\toprule
+Controller & RGB & Depth & LiDAR & Tracks & Map & Goal & Period & Trained \\
+\midrule
+Nav.\ / VLA models & $\checkmark$ & ($\checkmark$) & & & & $\checkmark$ & native & \\
+VLMs, named & $\checkmark$ & & & & & $\checkmark$ & 0.5\,s & \\
+VLMs, VLMnav & $\checkmark$ & $\checkmark$ & & & & $\checkmark$ & 1.0\,s & \\
+VLMs, \PAI & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & 0.5\,s & \\
+Fixed rule, \PAI & & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & 0.5\,s & \\
+DWA / ORCA / Route & & & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & 0.5; 0.1\,s & \\
+RL, privileged & & & ($\checkmark$) & $\checkmark$ & & $\checkmark$ & 0.1\,s & $\checkmark$ \\
+RL, LiDAR student & & & $\checkmark$ & & & $\checkmark$ & 0.1\,s & $\checkmark$ \\
+RL, depth student & & $\checkmark$ & & & & $\checkmark$ & 0.1\,s & $\checkmark$ \\
+\bottomrule
+\end{tabular}
+\end{table}

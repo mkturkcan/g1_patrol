@@ -1,0 +1,153 @@
+\section{Models}
+\label{sec:models}
+
+All models are used zero-shot, through their published interfaces where they have one (Table~\ref{tab:models}; named: one of ten named actions, arrow: one of the numbered directions of navigability prompting).
+Vision-language models are served with vLLM (0.17 unless stated otherwise) on one NVIDIA RTX PRO~6000 GPU each, two
+with tensor parallelism for Qwen3.5-122B-A10B and Gemma~4 31B and four for Qwen3.8-Flash-Next.
+
+\paragraph{Baselines.}
+\emph{Stand still} issues no motion: its contacts are those a robot cannot avoid by stopping, since some pedestrians walk
+into a standing robot. \emph{Walk straight} walks ahead at 1\,m/s. \emph{Goal seeker} (goal track) turns towards the goal
+and walks to it, blind to people and obstacles. \emph{VLMnav arrows, fixed rule} uses the arrows of navigability
+prompting (below) without a model: it takes the clear direction nearest the goal's bearing (goal track) or nearest
+straight ahead (language track) and waits when none is clear. It measures what a model adds to the arrows.
+
+\paragraph{Reference policy.}
+A navigation teacher from prior work~\citep{anon2026patrol}, trained with PPO~\citep{schulman2017ppo} on the same
+tiles, observes privileged state (332 dimensions: the goal, base velocities, gravity, the positions and velocities of the
+ten nearest pedestrians in all directions, obstacle distances in 72 sectors, a terrain height scan and the current
+command) and issues commands at 10\,Hz through a 512-256-128 MLP. It sees no image and indicates what is achievable on
+the same episodes. For analysis (Section~\ref{sec:people}) we restrict its pedestrian observation to the head camera's
+$90^\circ$ horizontal field of view, hold each of its commands for 1\,s, or both.
+
+\paragraph{Non-privileged policies.}
+Two policies distilled from the reference policy (the teacher weights stored in their checkpoints are the reference
+policy's) issue the same commands at 10\,Hz from the G1's own head sensors. The
+lidar student reads a height map from the Livox MID-360 (32 channels, 10\,m range; the current scan, the previous one,
+and both accumulated over 3\,s with drifting odometry; 0.33M parameters), the depth student the RealSense D435i's depth
+frames ($64\times38$, up to 6\,m) and a height map built from them (0.64M parameters). Both receive the goal's
+position with 10\,cm of noise, their own velocities with noise and a bias that persists for the episode, gravity and
+their last command, and neither receives pedestrian states. They were trained by DAgger-style distillation of the
+teacher's commands with 8,192 robots for 1,500 iterations with the sensor noise on, and are evaluated with it on. On
+the benchmark, their sensors ray-cast the same
+meshes and pedestrian capsules as in training, while the color camera, which they do not use, sees the dressing.
+Building their observations and their sensor noise draw on a random stream of their own, so that the episodes are the
+benchmark's: the reference policy run in either student's world plays its game-view episodes exactly
+(\studentWorldLidarSame{} and \studentWorldDepthSame{} episodes identical in outcome, duration, path length, and closest
+approach). Table~\ref{tab:students} compares the three policies under a pre-specified evaluation plan.
+
+\paragraph{Game agent.}
+GameScaling-9B-S3~\citep{zhang2026scaling} receives, every 200\,ms, the current frame, its last five (frame, action) pairs
+and its fixed system-prompt template with a description of the task as a game, and returns 200\,ms of keys and mouse
+movement. W walks forward at 1.0\,m/s (0.4\,m/s with Shift), S backward at 0.4\,m/s, A and D sidestep at 0.15\,m/s, and a
+horizontal mouse movement turns the robot towards the image point it moves to, over the 200\,ms, at most 1\,rad/s. The
+model reads no coordinates, so it has a language and a marker track. Sampling follows the reference client
+(temperature 1).
+
+\paragraph{General vision-language models with named actions.}
+Qwen3.5-9B (the base model of GameScaling-9B), Qwen3.5-27B, Qwen3.5-122B-A10B~\citep{qwen2026qwen35},
+Qwen3.8-27B~\citep{qwen2026qwen38}, Qwen3.8-Flash-Next~\citep{qwen2026flashnext} (180B) and Gemma~4
+31B~\citep{gemma2026gemma4} (FP8 weights where released) and the embodied MiMo-Embodied-7B~\citep{hao2025mimoembodied}
+receive every 0.5\,s the current image, the task and the rules, their last three actions and, on the goal track, the
+goal's position in words, and choose one of ten named actions (walk, walk slowly, veer left or right, turn left or right,
+step left or right, back up, stop; Table~\ref{tab:actions}). Decoding is constrained to the action names and reasoning
+is off (we ablate reasoning in Table~\ref{tab:ablations}).
+
+\paragraph{Navigability prompting.}
+To separate choosing a way from judging geometry, we also run these models with navigability prompting as in
+VLMnav~\citep{goetting2024vlmnav}, as well as three embodied reasoning models trained on pointing, trajectories and
+spatial question answering, UnifoLM-ER-1-4B~\citep{unitree2026unifolmer}, Embodied-R1.5-8B~\citep{yuan2026embodiedr15}
+and Hy-Embodied-VLM-1.0~\citep{wang2026hyembodied} (a mixture of experts with 30B parameters, 3B active, which its
+authors also train for vision-and-language navigation). Every
+second, the head camera's depth image, with the camera pose from the robot's kinematics, gives how far a 0.56\,m wide
+corridor is clear in nine directions within the camera's view ($-40^\circ$ to $40^\circ$; structures and people taller
+than a curb). The directions clear for at least 0.8\,m are drawn on the image as arrows, numbered outward from straight
+ahead, and listed with their clear distance and whether they step down a curb, and the model answers with one number
+(0: wait). The robot turns towards the chosen direction while walking for 1\,s, at up to 0.8\,m/s and slower when the
+first obstacle is closer.
+
+\paragraph{Instruction-following navigation models.}
+InternVLA-N1~\citep{wei2025internvlan1} is trained for vision-and-language navigation and deployed by its authors on
+legged robots and a G1 among pedestrians. Its System~2 (a Qwen2.5-VL-7B fine-tune) answers with discrete actions or a
+waypoint in the image; in the dual model, System~1, a flow-matching trajectory head conditioned on System~2's latent
+plan, turns the waypoint into a trajectory. We run System~2 alone (released as its own checkpoint) and the dual model,
+each as its reference implementation does. System~2 alone follows the system-2 loop of the Habitat evaluator with the
+prompt and look-down handling of the real-robot agent. Every discrete step adds the frame, resized to
+$384\times384$, to the history; when no action is pending, the model receives the instruction, eight history frames spread
+over the episode and the current frame, and answers (greedy decoding) with actions (forward 0.25\,m, turn $15^\circ$,
+stop), executed one per step, or requests to look down, upon which it receives the current frame at full size (the reference
+real-robot server does the same with its fixed camera) and answers with a waypoint in the image. The robot walks to the
+waypoint, back-projected with the depth image, in a straight line and in at most eight such steps (the Habitat
+evaluator follows the navigation mesh, which a robot does not have; the real-robot agent follows the trajectory head of
+the dual model). A stop waits 0.5\,s and asks again. The dual model follows the evaluator's dual-system loop: after a
+waypoint, System~1 plans a trajectory from the current frame, converted to discrete steps, of which four are executed
+before it plans again; System~2 is asked again after eight steps or a stop (Appendix~\ref{app:adapters}).
+LightNav-0~\citep{wang2026lightnav}, a Qwen3-VL-4B model trained for instruction following, object search and person
+following, receives the frames of the episode at 4\,Hz, compressed by age, with the task, and answers with ten
+waypoints in the robot's frame, including sideways steps; we run it behind its authors' server and turn the first
+waypoint into a velocity command as their reference clients do. On the goal track the goal's position in words is
+appended to the instruction of both models.
+
+\paragraph{Humanoid vision-language-action model.}
+EgoActor-8B~\citep{bai2026egoactor} receives the task, ten frames sampled from the episode so far at half resolution and
+its last three (frame, action) pairs, as in its reference client, and returns movement primitives (``Turn right 15
+degrees'', ``Move forward 0.5 meters'', ``Left sidewalk 0.2 meters'' for a sidestep, ``Stop''). We execute a reply as
+its reference client parses it (sidesteps first, at most 0.3\,m, then turns and moves in the order given; sidesteps at
+0.15\,m/s, turns at 0.8\,rad/s, forward at 0.6\,m/s) and query the model again when it is done.
+
+\paragraph{Urban navigation model.}
+CityWalker~\citep{liu2025citywalker}, trained on city walking video, receives every 0.5\,s its last five frames and
+positions (1\,s apart) along with the goal (clamped to 5\,m), and predicts future waypoints; we convert the first waypoint to a
+velocity command following the Wanderland benchmark protocol~\citep{liu2026wanderland}. Our inference
+implementation loads the published weights strictly and reproduces the authors' reference port numerically on identical
+inputs (maximum absolute output discrepancy \cityWalkerPortMaxDiff{} across \cityWalkerPortTrials{} test batches of head-camera
+frames and synthetic inputs). Because it requires metric goal coordinates, it is evaluated on the goal track only.
+
+\paragraph{Models not evaluated.}
+All evaluated models run under their published observation and action protocols. The training prompts of
+RynnBrain-Nav~\citep{dang2026rynnbrain} and SocialNav~\citep{chen2026socialnav} are unavailable (and the
+latter's public loader re-initializes its trained action expert). NaVILA~\citep{cheng2025navila},
+Uni-NaVid~\citep{zhang2025uninavid}, StreamVLN~\citep{wei2026streamvln}, OmniVLA~\citep{hirose2026omnivla}, and
+ScaleNav~\citep{yang2026scalenav} require legacy runtime dependencies incompatible with our GPU architecture; on R2R-CE,
+InternVLA-N1's dual model and LightNav-0 report higher success (64\% and 69\%) than NaVILA and StreamVLN (54\% and
+57\%)~\citep{wang2026lightnav}.
+NitroGen~\citep{magne2026nitrogen} accepts neither a language instruction nor a target goal.
+
+\begin{table}[t]
+\centering
+\caption{Models: release, size, action interface and tracks (L, M, G: language, marker, goal).}
+\label{tab:models}
+\footnotesize
+\setlength{\tabcolsep}{1.1pt}
+\begin{tabular}{@{}llllc@{}}
+\toprule
+Model & Date & Size & Action & Tracks \\
+\midrule
+Qwen3.5-9B & Feb 2026 & 9B & named / 0.5\,s & L M G \\
+Qwen3.5-27B & Feb 2026 & 27B & named / 0.5\,s & L G \\
+Qwen3.5-122B-A10B & Feb 2026 & 122B & named / 0.5\,s & L G \\
+Qwen3.8-27B & Aug 2026 & 27B & named / 0.5\,s & L G \\
+Qwen3.8-Flash-Next & Aug 2026 & 180B & named / 0.5\,s & L G \\
+Gemma 4 31B & Mar 2026 & 31B & named / 0.5\,s & L G \\
+MiMo-Embodied-7B & Nov 2025 & 7B & named / 0.5\,s & L G \\
+\quad each + VLMnav$^\dagger$ & & & arrow / 1\,s & L G \\
+UnifoLM-ER-1-4B + VLMnav & Sep 2026 & 4B & arrow / 1\,s & L G \\
+Embodied-R1.5-8B + VLMnav & Jun 2026 & 8B & arrow / 1\,s & L G \\
+Hy-Embodied-VLM-1.0$^\ddagger$ & Jul 2026 & 30B & arrow / 1\,s & L G \\
+GameScaling-9B-S3 & Oct 2026 & 9B & keys+mouse / 0.2\,s & L M \\
+InternVLA-N1 (System 2) & Dec 2025 & 8B & steps, waypt. & L G \\
+InternVLA-N1 (dual) & Dec 2025 & 8B & steps, traj. & L G \\
+LightNav-0 & Aug 2026 & 4.8B & waypts. / 0.25\,s & L G \\
+EgoActor-8B & Feb 2026 & 8B & primitives & L M G \\
+CityWalker & 2025 & 0.2B & waypoints / 0.5\,s & G \\
+Privileged policy (RL) & 2026 & 0.34M & velocity / 0.1\,s & G$^\ast$ \\
+RL lidar student & 2026 & 0.33M & velocity / 0.1\,s & G$^\S$ \\
+RL depth student & 2026 & 0.64M & velocity / 0.1\,s & G$^\S$ \\
+\bottomrule
+\end{tabular}
+
+\vspace{2pt}
+{\footnotesize $^\dagger$Each of the seven models above. $^\ast$Privileged state instead of images. $^\S$Lidar or depth
+images instead of color images. $^\ddagger$+ VLMnav; 3B of its 30B
+parameters active.}
+\end{table}

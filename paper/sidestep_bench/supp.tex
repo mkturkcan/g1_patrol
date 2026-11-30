@@ -1,0 +1,66 @@
+\documentclass[10pt,twocolumn,letterpaper]{article}
+
+\usepackage[T1]{fontenc}       % Times through the Type 1 fonts (XeTeX would fall back to Latin Modern)
+\usepackage[pagenumbers]{cvpr}
+\renewcommand{\ttdefault}{lmtt} % narrower typewriter font for the verbatim prompts
+
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{xspace}
+\usepackage{placeins}
+\captionsetup{font=small}
+
+\definecolor{cvprblue}{rgb}{0.21,0.49,0.74}
+\usepackage[pagebackref,breaklinks,colorlinks,allcolors=cvprblue]{hyperref}
+
+\def\confName{CVPR}
+\def\confYear{2027}
+
+\newcommand{\bench}{Sidestep\xspace}
+\newcommand{\pai}{predictive affordance interface\xspace}
+\newcommand{\PAI}{PAI\xspace}
+\input{numbers/macros}
+\input{numbers/route_orca}
+\makeatletter
+\newcommand{\rows}[1]{\@@input supp/#1 }  % table rows from a file (expandable, so \midrule works)
+\newcommand{\mrows}[1]{\@@input #1 }  % rows generated for the paper (tables/)
+\makeatother
+\graphicspath{{supp/}{./}}
+
+\title{Sidestep: A Closed-Loop Benchmark of Foundation Models for Humanoid Navigation Among Pedestrians\\
+\large Supplementary Material}
+\author{Mehmet Kerem Turkcan\\
+Department of Civil Engineering \& Engineering Mechanics, Columbia University\\
+{\tt\small mkt2126@columbia.edu}}
+
+\begin{document}
+\maketitle
+\onecolumn
+\appendix
+
+\renewcommand{\thesection}{S\arabic{section}}
+\renewcommand{\thetable}{S\arabic{table}}
+\renewcommand{\thefigure}{S\arabic{figure}}
+
+\noindent This supplement is organized in two parts. Sections~\ref{sec:benchmark} through~\ref{sec:supp-realism} provide complete methodological specifications and expanded results corresponding to Sec.~5 of the main paper: benchmark parameters, interface formulation and prompts, development protocol, the $2^{6-2}$ fractional factorial design and pre-specified mixed model, anticipation ablations, hyperparameter sensitivity, per-model results and action distributions, classical and learned reference comparisons, reasoning and perception probes, onboard tracking, robustness stress tests, pedestrian proximity, social-norm pilots, and closed-loop visual realism transfer. Sections~\ref{sec:people} onward report full multi-cell outcomes across all \numControllers{} controllers under their native and VLMnav interfaces, model specifications, protocol adapters, and verbatim prompts. Code will be made public.
+
+\input{supp/new_sections}
+
+\input{supp/old_results}
+\input{supp/models}
+\input{supp/appendix}
+\input{supp/appendix_adapters}
+\input{supp/appendix_prompts}
+
+{\small
+\bibliographystyle{ieeenat_fullname}
+\bibliography{refs}
+}
+
+\end{document}

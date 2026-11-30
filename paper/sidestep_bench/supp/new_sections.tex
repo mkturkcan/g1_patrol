@@ -1,0 +1,1083 @@
+\section{Benchmark details}
+\label{sec:benchmark}
+
+\begin{figure*}[h]
+\centering
+\includegraphics[width=\textwidth]{figures/scenes.pdf}
+\caption{The head camera's view at the start of episodes on the six tile types.}
+\label{fig:scenes}
+\end{figure*}
+
+Tiles are $16\times10$\,m, bounded by building fronts along their long edges, of six types at ten difficulty levels
+(Fig.~\ref{fig:scenes}): open sidewalks, sidewalk sheds (scaffolding with rows of posts), construction zones, doorways (a
+stream of people coming through a gap in a partition or out of a subway entrance), crosswalks and plazas. Difficulty
+narrows walkways (sidewalks from 5.0 to 2.6\,m, shed walkways from 2.4 to 1.25\,m) and adds pedestrians (sidewalks 4 to
+12 per tile, plazas 6 to 20) and obstacles. Pedestrians are kinematic bodies on walking paths under a social-force
+model; they enter 45\,m beyond the tile, so that none appears abruptly in view, and most are timed to cross the robot's route when
+the robot does. Every route admits a 0.6\,m wide path between the structures at every level. An episode's tile, level,
+start, goal and pedestrians are fixed by the seed; the simulation is deterministic, so the baselines and the privileged
+policy reproduce every episode exactly when run again. Pedestrians who reach the end of their path re-enter on a new
+one after a pause, drawn from a random stream that the 32 robots of a run share; as robots' episodes end at different
+times under different controllers, these re-entries can differ between controllers. Tile types are balanced (24 test episodes per type on sidewalks,
+48 on crossings), while each episode's level is drawn uniformly, so the 96 test episodes of a cell cover the ten levels
+unevenly (3 to 16 per level). Besides the goal and language tracks, the main evaluation of the native interfaces also
+ran a marker track, on which the goal is drawn as a marker in the camera image instead of being given as a position
+(the tables marked M).
+
+\paragraph{Cost of an evaluation.}
+A run of 32 episodes (one seed of one cell) takes a median of \costQwenNamed{} minutes for Qwen3.5-27B through named
+actions, \costQwenVlmnav{} through VLMnav and \costQwenPai{} through the \PAI{} (Gemma~4: \costGemmaPai), against
+\costEgoActor{} for EgoActor-8B, \costInternDual{} for InternVLA-N1's dual system, \costRulePai{} for the fixed rule,
+\costDwa{} for the planner and \costTeacher{} for the privileged policy, on RTX PRO 6000 GPUs with each model served
+on one or two of them; an evaluation on the four test cells takes twelve such runs. On the realism track, at the 0.4\,s
+clock, a run takes \costRealismRender{} minutes with renders and \costRealismTransfer{} with the streamed transfer
+(two transfer servers, one GPU each).
+
+\paragraph{Evaluation protocol.}
+At each decision step, a controller maps the current observation (the head-camera RGB frame, depth when supported, relative goal coordinates on the goal track, elapsed time and odometry pose, and any permitted auxiliary streams including pedestrian tracks, 72-sector LiDAR clearances, and roadway distances) to a planar velocity command $(v_x, v_y, \omega)$ held for one control period (or a multi-step command plan), with physics paused during inference. A standard evaluation consists of twelve 32-robot rollouts (both setups and tracks across held-out test seeds 1 to 3; development uses seeds 7 and 8), run once per configuration on the test set. Outcomes and personal-space success carry 95\% Wilson score intervals, paired contrasts against reference controllers use episode-level bootstrap intervals and exact McNemar tests, and the realism track repeats the goal-track test episodes with causally streamed video transfer.
+
+\section{Interface parameters and prompt}
+\label{sec:supp-interface}
+
+All interface runs share the following configuration: bearings $\theta_k \in \{-40^\circ, -30^\circ, \dots, 40^\circ\}$; decision period $T = 0.5$\,s ($1.0$\,s when the rate switch is off); execution speed $v_k = \min(0.8, (d_k - 0.3)/T)$\,m/s with yaw rate up to $1$\,rad/s; arrows overlaid whenever $d_k \ge 0.8$\,m, capped at $3$\,m length and numbered outward from center; corridor half-width $w = 0.40$\,m ($0.28$\,m without clearance); depth obstacles extracted between $0.2$ and $1.9$\,m height (stopping $0.2$\,m short of first return); 72-sector $5^\circ$ LiDAR covering tall and low structures up to $5$\,m; roadway-map clearance stopping $0.3$\,m before roadway boxes; anticipation horizon $H = 2$\,s discretized every $0.1$\,s with center-to-center gap $g = 0.6$\,m over pedestrians within $8$\,m. Recovery steps (lateral at $0.15$\,m/s, backward at $0.4$\,m/s for duration $T$) are offered when LiDAR and map provide at least $0.45$, $0.45$, and $0.65$\,m clearance and no tracked pedestrian approaches within $g$ during the step or subsequent $H - T$ dwell time; standstill warnings trigger when remaining stationary brings any tracked pedestrian within $g$ over $H$. Model outputs use structured decoding (temperature $0.7$, top-$p$ $0.8$). Qwen3.5-27B and Gemma~4 31B are served with tensor parallelism over two GPUs each.
+\input{supp/prompts_pai}
+
+\section{Qualitative example}
+\label{sec:supp-example}
+
+Figure~\ref{fig:qualitative} follows one episode with plain VLMnav and with the interface, from the same start
+and with the same pedestrians.
+
+\begin{figure*}[h]
+\centering
+\IfFileExists{figures/qualitative.pdf}{\includegraphics[width=\textwidth]{figures/qualitative.pdf}}{\tbd{pending: figure-view runs}}
+\caption{The same episode (Qwen3.5-27B, Sidewalk goal track, seed 1, robot \qualEnv) with VLMnav's arrows (top), which
+ends in a pedestrian contact at \qualContact{}\,s, and with the interface (bottom), which reaches the goal at
+\qualFullTime{}\,s: the views at plain VLMnav's last four decisions before the contact and the interface's views at the
+same times. The episode is the first of the run in which plain VLMnav closes the gap to a person in its view a second
+before the contact and the interface succeeds.}
+\label{fig:qualitative}
+\end{figure*}
+
+\section{Development protocol}
+\label{sec:supp-dev}
+
+The main evaluation of all controllers through their native interfaces and VLMnav (Sec.~5.1 of the main paper) ran on
+the test seeds before development began and selected the two development models. The interface was then developed
+on seeds 7 and 8 (64 episodes per cell, goal track) with Qwen3.5-27B (highest point estimate in the initial evaluation) and
+Gemma~4 31B (a second model family), varying one change at a time; Table~\ref{tab:dev} records every evaluated
+development condition in chronological order, including discarded variants. Following development, the held-out test
+seeds were evaluated once for \PAI: its test configuration (Fig.~3 of the main paper) was selected by a pre-specified
+decision rule (adopting the full interface over the simpler stack with LiDAR-checked steps and the roadway map if mean
+development success rose by at least 3\,pp without losing more than 5\,pp in any cell) and run alongside the fixed rule
+prior to writing the confirmatory analysis plan. Subsequent pre-specified plans governed the goal-track factorial,
+cross-model comparison, onboard tracking, attentive crowd, fixed-rule equivalence, planner replication on seeds 4 to 6,
+distilled RL student comparisons, and primary realism comparisons; Table~\ref{tab:plans} records all analysis plans
+with their timestamps and SHA-256 hashes (pre-registration documents will be released publicly with the code). All
+other analyses (including the language-track and fixed-rule factorials, anticipation ablations, $(H, g)$ sensitivity,
+state-text injection, closed-loop latency, exploratory planner arms, Hy-Embodied-VLM-1.0 without steps, perception and
+reasoning probes, facing checks, and entries marked exploratory in Table~\ref{tab:plans}) are exploratory.
+Development contrasts are exploratory as well and are not corrected for multiplicity.
+
+\begin{table}[h]
+\centering
+\caption{Chronological registry of analysis plans, indicating confirmatory vs.\ exploratory status, UTC timestamp fixed
+prior to inspecting outcomes (2026), and first 16 hexadecimal digits of each plan's SHA-256 digest.}
+\label{tab:plans}
+\scriptsize
+\setlength{\tabcolsep}{2.4pt}
+\begin{tabular}{@{}p{0.47\linewidth}lll@{}}
+\toprule
+Analyses & Status & Fixed & SHA-256 \\
+\midrule
+\mrows{tables/plans.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Decision rate.}
+On the test set, plain VLMnav re-planning every 0.5\,s instead of 1\,s changes Qwen3.5-27B's sidewalk success by
+\testRateHalfQwen{} points (goal and language tracks). On the development set, 0.25\,s decisions gave plain VLMnav \devRateQuarterQwen{} \devRateQuarterQwenCI{}
+(Qwen3.5-27B) and \devRateQuarterGemma{} \devRateQuarterGemmaCI{} points (Gemma~4), while stopping at
+\devStopQuarterQwen{} and \devStopQuarterGemma{} of its decisions, and gave an earlier version of the interface (without the map, the wider corridor and 360$^\circ$
+tracks) \devStackQuarterQwen{} \devStackQuarterQwenCI{} (Qwen3.5-27B, with more structure contacts) and
+\devStackQuarterGemma{} points (Gemma~4): with $T = 0.25$\,s, the speed rule allows full speed up to 0.5\,m from an
+obstacle.
+
+\begin{table*}[h]
+\centering
+\caption{Every development condition (seeds 7 and 8, goal track, 64 episodes per cell). Success (in parentheses: paired
+difference to VLMnav in points) and pedestrian contact, \%. ``Stack'': avoidance prompt, 0.5\,s decisions, moves and
+anticipation arrows; indented rows add components cumulatively.}
+\label{tab:dev}
+\scriptsize
+\begin{tabular}{@{}lp{10.2cm}cccc@{}}
+\toprule
+& & \multicolumn{2}{c}{Qwen3.5-27B} & \multicolumn{2}{c}{Gemma~4 31B} \\
+\cmidrule(lr){3-4}\cmidrule(l){5-6}
+Setup & Condition & Success & Ped. & Success & Ped. \\
+\midrule
+\mrows{tables/dev.tex}
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{Fractional factorial design}
+\label{sec:supp-factorial}
+
+The design is a $2^{6-2}$ fraction with generators $E = ABC$ and $F = BCD$ (factors in the order prompt, rate,
+anticipation, clearance, map, steps), defining relation $I = ABCE = BCDF = ADEF$: main effects are aliased only with
+three-factor and higher interactions, and the 15 two-factor interactions fall into seven alias chains ($AB = CE$,
+$AC = BE$, $AE = BC = DF$, $AD = EF$, $AF = DE$, $BD = CF$, $BF = CD$). Each of the 16 configurations was run for both
+models on both setups' test seeds (goal track; 96 episodes per cell), on the same two inference servers with the same
+settings. Fig.~\ref{fig:configs} and Table~\ref{tab:configs} give every configuration's outcomes;
+Table~\ref{tab:fact-models} the main effects per model and per setup.
+
+\paragraph{Estimation.}
+Every episode (a seed and an environment slot of a cell) is played by both models under all 16 configurations. A
+component's main effect on an outcome is, for each model and episode, the outcome's rate over the eight
+configurations with the component minus that over the eight without it; we average the two models' contrasts within
+each episode, report the mean over the \numFactorialClusters{} episodes with a $t$-interval, and test it against zero,
+Holm-adjusting over the six components within each outcome. In a balanced design this equals the component's
+coefficient in a linear probability model with episode fixed effects. An interaction chain is estimated in the same
+way and on the same scale, from the configurations in which its first pair of components agree or differ
+(Table~\ref{tab:interactions}); \factSigInteractions{} of the seven chains are significant: rate$\times$steps $=$
+anticipation$\times$clearance (\factInterRS{} \factInterRSCI; most plausibly~\citep{wu2009experiments}
+anticipation$\times$clearance, which both shorten the arrows) and the chain containing clearance$\times$steps
+(\factInterPM{} \factInterPMCI), an interaction induced by construction, since the steps are checked against the lidar
+only with clearance on. The models' effects on success differ, per episode (Qwen3.5-27B minus Gemma~4, points, Holm
+over the six components), by: \factModelDiffList. Anticipation's effect on success exceeds those of
+\factAnticipationLeadSig{} of the five other components after Holm correction, but not the map's
+(\factAnticipationLead{} \factAnticipationLeadCI{} points, $p_{\text{Holm}} = \factAnticipationLeadPHolm$) or
+clearance's.
+
+\paragraph{Pre-specified mixed model.}
+Our pre-specified analysis plan defined a logistic mixed-effects regression of each binary outcome on the six
+components, model identity, and setup, with a Gaussian random intercept per episode (seed and environment slot shared across models), summarized via average marginal effects.
+We fit it by maximum likelihood (Gauss-Hermite quadrature with 30 nodes) and compute each component's average marginal
+effect over the episodes and the random intercept's distribution, with delta-method intervals
+(Table~\ref{tab:fact-glmm}). The planned model's effects differ from the linear contrasts by at most \factGlmmMaxDiff{}
+points, and the two analyses agree on significance (Holm, $\alpha = 0.05$) for \factGlmmAgree{} component-outcome
+pairs. We report the linear contrasts in the paper because they are exact for a balanced design and require no
+distributional assumption.
+
+\begin{table}[h]
+\centering
+\caption{The planned analysis: average marginal effects (points) from the logistic random-intercept model, both models
+and setups pooled, with 95\% delta-method intervals; $^\ast$: Holm-adjusted $p < 0.05$ over the six components.}
+\label{tab:fact-glmm}
+\footnotesize
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Component & Success & Ped. & Struct. & Road & Time-out \\
+\midrule
+\mrows{tables/factorial_glmm.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.6\linewidth]{figures/configs.pdf}
+\caption{Outcome shares of the 16 configurations (both models and setups pooled), sorted by success. Left: the
+design ($\bullet$ component on; P prompt, R 0.5\,s rate, A anticipation, C clearance, M map, S steps).}
+\label{fig:configs}
+\end{figure}
+
+\begin{table}[h]
+\centering
+\caption{The 16 configurations ($\bullet$: component on; P, R, A, C, M, S: prompt, 0.5\,s rate, anticipation,
+clearance, map, steps): success per model and the shares of the other outcomes (both models and setups pooled), \%.}
+\label{tab:configs}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}cccccc cc cccc@{}}
+\toprule
+P & R & A & C & M & S & Qwen & Gemma & Ped. & Struct. & Road & Time-out \\
+\midrule
+\mrows{tables/configs.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{Main effects (points) per model (both setups) and per setup (both models) on success, pedestrian contact,
+structure contact, roadway entry and time-out; $^\ast$: Holm-adjusted $p < 0.05$ over the six components.}
+\label{tab:fact-models}
+\footnotesize
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Component & Success & Ped. & Struct. & Road & Time-out \\
+\midrule
+\multicolumn{6}{@{}l}{\emph{Qwen3.5-27B}} \\
+\mrows{tables/factorial_qwen.tex}
+\midrule
+\multicolumn{6}{@{}l}{\emph{Gemma~4 31B}} \\
+\mrows{tables/factorial_gemma.tex}
+\midrule
+\multicolumn{6}{@{}l}{\emph{Sidewalk}} \\
+\mrows{tables/factorial_sidewalk.tex}
+\midrule
+\multicolumn{6}{@{}l}{\emph{Crossing}} \\
+\mrows{tables/factorial_crossing.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{Two-factor interaction alias chains on success (both models pooled): each estimate is the sum of the
+interactions in its chain, in points (the difference between runs where the first pair's components agree and where
+they differ, on the scale of the main effects), with 95\% intervals over episodes and Holm-adjusted $p$ over the seven
+chains.}
+\label{tab:interactions}
+\footnotesize
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Chain & Estimate & 95\% CI & $p$ \\
+\midrule
+\mrows{tables/interactions.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Language track.}
+The same 16 configurations were run on the language track (\numLangFactorialEpisodes{} episodes), where the goal is
+given only in words; this analysis is not part of the analysis plan and is exploratory. Table~\ref{tab:fact-lang} gives
+the main effects next to the goal track's. Anticipation reduces pedestrian contacts by a similar amount on both tracks
+(on the language track from \factLangAnticipationPedOff{} of episodes without it to \factLangAnticipationPedOn{} with
+it) and raises success by \factLangAnticipationSucc{} \factLangAnticipationSuccCI{} points (Qwen3.5-27B
+\factLangAnticipationSuccQwen{} \factLangAnticipationSuccQwenCI, Gemma~4 \factLangAnticipationSuccGemma{}
+\factLangAnticipationSuccGemmaCI). Pooled over the models, the map has the largest estimated effect on success on this
+track, \factLangMapSucc{} \factLangMapSuccCI{} points (Qwen3.5-27B \factLangMapSuccQwen{} \factLangMapSuccQwenCI,
+Gemma~4 \factLangMapSuccGemma{} \factLangMapSuccGemmaCI), although its lead over anticipation is not significant
+(\factLangMapLead{} \factLangMapLeadCI{} points, \factLangMapLeadP{}, unadjusted); it also raises pedestrian contacts
+(\factLangMapPed{} \factLangMapPedCI{} points, $p_{\text{Holm}} = \factLangMapPedP$). Without the map, the models enter
+the roadway in \factLangMapRoadOff{} of language-track episodes, against \factMapRoadOff{} on the goal track, and with
+it in \factLangMapRoadOn{} and \factMapRoadOn{}. The estimated order of the two components thus differs between the
+tracks for Gemma~4 and pooled over the models, although neither lead is significant and the difference between the
+tracks was not tested: without the goal's position, roadway entries are a more frequent failure, and the map prevents
+most of them.
+
+\begin{table}[h]
+\centering
+\caption{Main effects (points) on the goal track (G) and the language track (L), both models and setups pooled;
+$^\ast$: Holm-adjusted $p < 0.05$ over the six components.}
+\label{tab:fact-lang}
+\footnotesize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+& \multicolumn{2}{c}{Success} & \multicolumn{2}{c}{Pedestrian contact} \\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+Component & G & L & G & L \\
+\midrule
+\mrows{tables/factorial_lang.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Factorial design for the fixed rule.}
+The rule can use four of the components (it reads no prompt and never steps aside). A full $2^4$ factorial over the
+decision rate, anticipation, clearance and the map on the same goal-track episodes (\numRuleFactorialEpisodes{}
+episodes) gives the rule's main effects (Table~\ref{tab:fact-rule}). Per episode, the rule's effect on success minus
+the models' is \factRuleVsModelsAnticipation{} \factRuleVsModelsAnticipationCI{} points for anticipation
+(\factRuleVsModelsAnticipationP), \factRuleVsModelsRate{} \factRuleVsModelsRateCI{} for the decision rate
+(\factRuleVsModelsRateP), \factRuleVsModelsClearance{} \factRuleVsModelsClearanceCI{} for clearance
+(\factRuleVsModelsClearanceP) and \factRuleVsModelsMap{} \factRuleVsModelsMapCI{} for the map
+(\factRuleVsModelsMapP; unadjusted): the map has no significant effect for the rule (\factRuleMapSucc{}
+\factRuleMapSuccCI), which, heading for the goal along the clear arrows, seldom enters the roadway, while the models'
+detours do.
+
+\begin{table}[h]
+\centering
+\caption{Main effects (points) for the two models (the $2^{6-2}$ design) and for the fixed rule (a full $2^4$ design over
+the components it can use), goal track, setups pooled; $^\ast$: Holm-adjusted $p < 0.05$ within each design.}
+\label{tab:fact-rule}
+\footnotesize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+& \multicolumn{2}{c}{Success} & \multicolumn{2}{c}{Pedestrian contact} \\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+Component & Models & Rule & Models & Rule \\
+\midrule
+\mrows{tables/factorial_rule.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Results by tile type and difficulty.}
+Table~\ref{tab:by-kind} splits the corner configurations' episodes (plain VLMnav and the full interface, both models)
+by tile type and difficulty level. The gain does not significantly depend on the difficulty level (\byKindSlope{}
+\byKindSlopeCI{} points per level, from a regression of each episode's lift on its level). Construction zones remain
+largely unsolved: with the interface, most of their episodes time out and most of the rest end in structure contacts, as with
+plain VLMnav (\byKindConstructionPlain{} success) and with the fixed rule given the interface
+(\byKindConstructionRule), while the privileged policy reaches \byKindConstructionTeacher.
+
+\begin{table}[h]
+\centering
+\caption{Success (\%), plain VLMnav $\rightarrow$ full interface, its paired difference (points, 95\% bootstrap
+interval) and pedestrian contact (\%), by tile type and by difficulty level (the factorial's corners, both models,
+goal track).}
+\label{tab:by-kind}
+\footnotesize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Episodes & $n$ & Success & Difference & Ped. contact \\
+\midrule
+\mrows{tables/by_kind.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Ablation of the anticipation component}
+\label{sec:supp-anticip}
+
+The factorial's anticipation component bundles three sub-mechanisms: constant-velocity trajectory forecasting (Eq.~2),
+panoramic 360$^\circ$ tracking, and pedestrian checks on recovery steps and standstill warnings. Two targeted ablations
+separate these elements on the goal track (test seeds 1 to 3, both setups). Under \emph{static people}, every tracked
+pedestrian velocity is zeroed, preserving 360$^\circ$ position awareness while disabling motion prediction; under
+\emph{tracks in view}, ideal tracking is restricted to the camera's $90^\circ$ horizontal field of view and step/warning
+pedestrian checks are disabled, matching the onboard camera tracker's visibility without detection noise.
+Table~\ref{tab:anticip} reports paired contrasts against the full interface; comparing the onboard camera tracker against
+ideal tracks in view isolates the cost of detection and tracking errors alone (\anticipCamVsFovQwen{}
+\anticipCamVsFovQwenCI{} pp for Qwen3.5-27B and \anticipCamVsFovGemma{} \anticipCamVsFovGemmaCI{} pp for Gemma~4 31B).
+
+\begin{table}[h]
+\centering
+\caption{Ablation of the anticipation component: success and pedestrian contact (\%) of the full interface (the models:
+the factorial's full configuration), and the paired differences (points; 95\% bootstrap interval) with static people
+and with ideal tracks in the camera's view only; goal track, test seeds 1 to 3, setups pooled.}
+\label{tab:anticip}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+& \multicolumn{2}{c}{Full} & \multicolumn{2}{c}{Static people} & \multicolumn{2}{c}{Tracks in view} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Decision maker & Succ. & Ped. & Succ. & Ped. & Succ. & Ped. \\
+\midrule
+\mrows{tables/anticip.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Sensitivity to the anticipation parameters}
+\label{sec:supp-sens}
+
+The horizon $H = 2$\,s and the gap $g = 0.6$\,m were not varied during development (Table~\ref{tab:dev}). Table~\ref{tab:sens}
+varies each with the other components of the full interface fixed, on the goal track's test episodes, paired against
+the default on the same episodes (four settings, two models). After Holm correction (exact McNemar tests),
+\sensSigSuccText{} (the largest is \sensMaxSucc{} points, \sensMaxSuccWhich), and \sensSigPedText{} (the largest is
+\sensMaxPed{} points, \sensMaxPedWhich).
+
+\begin{table}[h]
+\centering
+\caption{The full interface with other anticipation parameters: success and pedestrian contact (\%), in parentheses
+the paired difference to the default (points; for success with a 95\% bootstrap interval), goal track, setups pooled
+(192 episodes per model).}
+\label{tab:sens}
+\footnotesize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+& \multicolumn{2}{c}{Qwen3.5-27B} & \multicolumn{2}{c}{Gemma~4 31B} \\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+Setting & Success & Ped. & Success & Ped. \\
+\midrule
+\mrows{tables/sens.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Results across models}
+\label{sec:supp-models}
+
+\begin{table}[h]
+\centering
+\caption{Paired lifts corresponding to Fig.~3 of the main paper: success with \PAI{} minus plain VLMnav on identical
+episodes (pp; 95\% bootstrap interval), alongside goal-track success of the privileged, LiDAR, and depth RL policies
+(\%; 95\% Wilson interval).}
+\label{tab:test-ci}
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}llcccccc@{}}
+\toprule
+& & & & & \multicolumn{3}{c}{RL} \\
+\cmidrule(l){6-8}
+Setup & Track & Qwen3.5-27B & Gemma~4 & Rule & Priv. & Lidar & Depth \\
+\midrule
+\mrows{tables/test_ci.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:models-lift} gives, for every open vision-language model with a VLMnav adapter, success with VLMnav's arrows
+and with the full interface (test seeds, 96 episodes per cell), and the lift pooled over the four cells (paired
+episodes; 95\% scene-cluster bootstrap interval; paired permutation test that swaps the conditions within scenes,
+Holm-adjusted over the models). The plan specified exact McNemar tests per cell; we pool the four cells, as for the other
+pooled comparisons, and test at the level of scenes, which the goal and language tracks share. Plain and
+interface runs use the same server configuration: for Qwen3.5-27B and Gemma~4 the plain runs are the factorial's plain
+corners, for the other models plain reruns on their interface servers; the main evaluation's plain runs, made on other
+servers, change no lift by more than \numLiftServerMaxDiff{} points. The analysis plan's logistic mixed model (a
+random intercept per episode, setup and track as fixed effects) gives lifts within \numGlmmLiftMaxDiff{} points of the
+paired differences and the same significance calls (\numGlmmLiftAgree). The models' order is moderately preserved
+(Kendall's $\tau = \numModelsTau$, $p = \numModelsTauP$, between their success with VLMnav's arrows and with the
+interface). In the main evaluation, Qwen3.5-27B behind VLMnav contacts pedestrians \numPedPerTenGoalBest{} times per
+10\,m walked on the goal track, against \numPedPerTenGoalGoalSeeker{} for a blind goal seeker and
+\numPedPerTenGoalTeacher{} for the privileged policy.
+
+\begin{table}[h]
+\centering
+\caption{Success (\%), VLMnav $\rightarrow$ with the interface, per model and cell, and the lift pooled over cells.}
+\label{tab:models-lift}
+\footnotesize
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+& \multicolumn{2}{c}{Sidewalk} & \multicolumn{2}{c}{Crossing} & & \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Model & Goal & Language & Goal & Language & Lift (points) & $p$ \\
+\midrule
+\mrows{tables/models.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:choices} gives the distribution of each model's answers over every decision of its runs. With the
+interface, every model except MiMo-Embodied-7B stops less often than with VLMnav's arrows and takes some of the offered
+steps. MiMo-Embodied-7B stops at \choiceStopMimo{} of its decisions with either interface, so it rarely reaches the goal with
+either. Hy-Embodied-VLM-1.0, at the other extreme, takes a step at \choiceStepHyEmbodied{} of its decisions with the interface, and at
+\choiceHyStepAllClear{} of those in which all nine arrows are drawn; \choiceHyStepLeft{} of its steps are to the left and
+\choiceHyStepBack{} back. It is the only model whose success the interface lowers, and only because of the steps: with the full
+interface without them (a post hoc ablation), it succeeds in \numFullHyEmbodiedNoSteps{} of the test episodes,
+\numLiftHyEmbodiedNoSteps{} \numLiftHyEmbodiedNoStepsCI{} pp above plain VLMnav and
+\numLiftHyEmbodiedNoStepsVsFull{} \numLiftHyEmbodiedNoStepsVsFullCI{} pp above the full interface with steps.
+
+\begin{table}[h]
+\centering
+\caption{Share of decisions (\%) that take an arrow, stop, or take a step (left, right or back), with VLMnav's arrows and
+with the interface; test seeds, all four cells.}
+\label{tab:choices}
+\footnotesize
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+& \multicolumn{2}{c}{VLMnav} & \multicolumn{3}{c}{Interface} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-6}
+Model & Arrow & Stop & Arrow & Stop & Step \\
+\midrule
+\mrows{tables/choices.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Comparison with non-learned baselines}
+\label{sec:supp-rule}
+
+Table~\ref{tab:pai-refs} compares every model with the \PAI{} with the references on the same 192 goal-track test
+episodes: the dynamic-window planner and ORCA, which receive the \PAI's lidar, map, tracks and goal but no camera, and
+the privileged policy, in success and in success without coming within 0.5\,m of anyone.
+
+\begin{table}[h]
+\centering
+\caption{Every model with the \PAI{} against the references on the goal track (192 test episodes, the same for every
+controller): the model's success (\%), and the paired difference model minus reference (points, 95\% bootstrap
+interval) with the exact McNemar test, Holm-adjusted over the ten models within each column. ${\geq}0.5$\,m: success
+counting only episodes in which the robot never came within 0.5\,m of anyone, against the privileged policy's. The
+planner succeeds in \lbDwaSucc, ORCA in \lbOrcaSucc{} and the privileged policy in \lbTeacherSucc{} of these episodes
+(\lbTeacherSpace{} without coming within 0.5\,m of anyone).}
+\label{tab:pai-refs}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lc cc cc cc cc@{}}
+\toprule
+& & \multicolumn{2}{c}{Planner} & \multicolumn{2}{c}{ORCA} & \multicolumn{2}{c}{Privileged policy} &
+\multicolumn{2}{c}{Privileged, ${\geq}0.5$\,m} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}\cmidrule(l){9-10}
+Model & Success & $\Delta$ & $p_{\text{Holm}}$ & $\Delta$ & $p_{\text{Holm}}$ & $\Delta$ & $p_{\text{Holm}}$ & $\Delta$ &
+$p_{\text{Holm}}$ \\
+\midrule
+\mrows{tables/pai_vs_refs.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+With the full interface (its planned test run and seeds 4 to 6), each model is compared with the fixed rule on the
+same episodes (test seeds 1 to 6, both setups, both tracks, \rulePooledQwenN{} paired episodes per model). The analysis plan specified an equivalence test with a margin of
+$\pm10$ points (two one-sided tests at $\alpha = 0.05$: equivalence when the 90\% bootstrap interval of the paired
+difference lies within the margin). For pedestrian contact the models are equivalent to the rule (Qwen3.5-27B
+\ruleTostPedQwenCI, Gemma~4 \ruleTostPedGemmaCI), also with a margin of $\pm5$ points, chosen after the fact because
+$\pm10$ points is wide at the rule's \ruleFullPedRate{} contact rate; for success equivalence is not shown
+(\ruleTostSuccQwenCI{} and \ruleTostSuccGemmaCI): the models are better by \rulePooledQwen{} and \rulePooledGemma{}
+points. They do not imitate the rule: they choose its arrow in \agreeQwen{} and \agreeGemma{} of their decisions and
+take a step in \agreeMovesQwen{} and \agreeMovesGemma{} (goal track, seeds 1 to 3).
+
+\paragraph{Change of the contact difference.}
+Without the forecast the models contact pedestrians less often than the rule; with it, their contacts are
+equivalent to the rule's within the planned margin (equivalence test above). The change is estimated per episode as the model's pedestrian contact minus the rule's with the full interface,
+minus the same with the velocities removed (static people) or with plain VLMnav, on the goal track's test seeds 1 to 3
+($t$-tests, unadjusted). Restoring the velocities changes the difference by \ruleGapChangeStaticQwen{}
+\ruleGapChangeStaticQwenCI{} points for Qwen3.5-27B (\ruleGapChangeStaticQwenP) and \ruleGapChangeStaticGemma{}
+\ruleGapChangeStaticGemmaCI{} for Gemma~4 (\ruleGapChangeStaticGemmaP) with the factorial's full configuration,
+and by \ruleGapChangeStaticMainQwen{} \ruleGapChangeStaticMainQwenCI{} (\ruleGapChangeStaticMainQwenP) and
+\ruleGapChangeStaticMainGemma{} \ruleGapChangeStaticMainGemmaCI{} (\ruleGapChangeStaticMainGemmaP) with the
+interface's planned test run. From plain VLMnav to the full interface, the change is \ruleGapChangeQwen{}
+\ruleGapChangeQwenCI{} (\ruleGapChangeQwenP) and \ruleGapChangeGemma{} \ruleGapChangeGemmaCI{}
+(\ruleGapChangeGemmaP) with the factorial's full configuration, and \ruleGapChangeMainQwen{}
+\ruleGapChangeMainQwenCI{} (\ruleGapChangeMainQwenP) and \ruleGapChangeMainGemma{}
+\ruleGapChangeMainGemmaCI{} (\ruleGapChangeMainGemmaP) with the planned test run. All estimates are positive;
+only Qwen3.5-27B's change from static people is significant with both runs.
+
+\paragraph{Dynamic-window planner baseline.}
+The dynamic-window planner (DWA) receives the fixed rule's inputs with the full interface except
+the depth image, and, on the language track, its initial heading: 72-sector LiDAR clearances, the roadway map, and ideal 360$^\circ$ pedestrian tracks. Every decision it rolls out 25 commands (forward
+speed 0 to 0.8\,m/s, yaw rate $-1$ to 1\,rad/s) for 2\,s as a unicycle, retains those staying 0.40\,m from
+structures and the roadway and $g = 0.6$\,m from every person's constant-velocity forecast, and maximizes
+progress plus small clearance and speed terms. Progress is measured toward the goal on the goal track and, on
+the language track, along the robot's initial episode heading from odometry (which faces roughly toward the goal and is not provided to the VLMs on the language track). Table~\ref{tab:dwa} compares DWA, deciding every 0.5\,s (matching \PAI) and every 0.1\,s (matching the RL policies), with the models and the fixed rule on identical test episodes. An initial exploratory run measured language-track progress along the robot's instantaneous heading, causing it to drift off-route and fall in \dwaHeadFallLang{} of language-track episodes (Table~\ref{tab:dwa}, indented rows); fixing the objective to the initial heading eliminates this defect (falls drop to \dwaFall{} and \dwaFastFall{}, while goal-track episodes remain identical).
+
+The models' success differs from the planner's by \dwaVsQwen{} \dwaVsQwenCI{} (Qwen3.5-27B) and \dwaVsGemma{}
+\dwaVsGemmaCI{} points (Gemma~4) at 0.5\,s (\dwaVsQwenPHolm{} and \dwaVsGemmaPHolm) and by \dwaFastVsQwen{}
+\dwaFastVsQwenCI{} and \dwaFastVsGemma{} \dwaFastVsGemmaCI{} at 0.1\,s (\dwaFastVsQwenPHolm{} and
+\dwaFastVsGemmaPHolm; scene-level permutation tests, Holm over the four comparisons). On the goal track alone, where
+both receive the goal's position, the differences are \dwaVsQwenGoal{} \dwaVsQwenGoalCI{} (\dwaVsQwenGoalP) and
+\dwaVsGemmaGoal{} \dwaVsGemmaGoalCI{} points (\dwaVsGemmaGoalP) at 0.5\,s and \dwaFastVsQwenGoal{}
+\dwaFastVsQwenGoalCI{} (\dwaFastVsQwenGoalP) and \dwaFastVsGemmaGoal{} \dwaFastVsGemmaGoalCI{} (\dwaFastVsGemmaGoalP)
+at 0.1\,s (exact McNemar, unadjusted). The models' pedestrian contacts differ from the planner's by \dwaVsQwenPed{}
+\dwaVsQwenPedCI{} and \dwaVsGemmaPed{} \dwaVsGemmaPedCI{} points at 0.5\,s (\dwaVsQwenPedP{} and \dwaVsGemmaPedP) and
+by \dwaFastVsQwenPed{} \dwaFastVsQwenPedCI{} and \dwaFastVsGemmaPed{} \dwaFastVsGemmaPedCI{} at 0.1\,s
+(\dwaFastVsQwenPedP{} and \dwaFastVsGemmaPedP; scene-level permutation tests, unadjusted). Against the first run at
+0.5\,s, the models' success differed by \dwaHeadVsQwen{} \dwaHeadVsQwenCI{} and \dwaHeadVsGemma{} \dwaHeadVsGemmaCI{}
+points (\dwaHeadVsQwenP{} and \dwaHeadVsGemmaP).
+
+\paragraph{ORCA and Route-ORCA.}
+The second classical reference (exploratory, with parameters fixed prior to evaluation) applies optimal reciprocal collision avoidance~\cite{vandenberg2011orca} to the same inputs. Each
+tracked pedestrian, extrapolated at constant velocity, contributes a velocity half-plane maintaining $g = 0.6$\,m
+center separation over 2\,s with half responsibility assigned to the robot; each LiDAR structure return and roadway
+point contributes a 1\,s half-plane with corridor half-width assigned wholly to the robot. Every 0.1\,s the controller
+selects the velocity closest to its preferred velocity (0.8\,m/s toward the goal, or along initial heading on the
+language track) over a 0.05\,m/s grid satisfying all constraints (or minimizing maximum violation). ORCA achieves
+\lbOrcaSucc{} \lbOrcaSuccCI{} goal-track success with \lbOrcaPed{} \lbOrcaPedCI{} pedestrian contacts, but times out in
+\roOrcaTimeout{} \roOrcaTimeoutCI{} of episodes and solves \roOrcaConstruction{} construction zones.
+
+To remove reactive local-minima trapping using identical inputs, \emph{Route-ORCA} accumulates LiDAR returns and roadway
+boundaries onto a 0.1\,m odometry-frame occupancy grid and recomputes the shortest collision-free route to the goal every
+0.3\,s to set ORCA's preferred velocity (variant selected on development seeds under a pre-specified plan and evaluated
+once on test seeds). On goal-track test seeds 1 to 3, Route-ORCA succeeds in \roSucc{} \roSuccCI{} of episodes, exceeding ORCA by \roVsOrca{}
+\roVsOrcaCI{} pp (\roVsOrcaPHolm{}), DWA by \roVsDwa{} \roVsDwaCI{} pp (\roVsDwaPHolm{}), and the privileged RL policy by \roVsTeacher{}
+\roVsTeacherCI{} pp (\roVsTeacherPHolm{}). It reduces time-outs to \roTimeout{} \roTimeoutCI{}
+and solves \roConstruction{} construction zones and \roDoorway{} doorways (ORCA: \roOrcaDoorway{}). On replication seeds
+4 to 6 it reaches \roRepSucc{} \roRepSuccCI{} vs.\ ORCA's \roRepOrcaSucc{} \roRepOrcaSuccCI{} (\roRepVsOrca{}
+\roRepVsOrcaCI{} pp, \roRepVsOrcaP{}). Pedestrian contacts remain at \roPed{} \roPedCI{} on test seeds (\roPedVsOrca{}
+\roPedVsOrcaCI{} pp vs.\ ORCA, \roPedVsOrcaP{}) and \roRepPed{} \roRepPedCI{} on replication seeds (\roRepPedVsOrca{}
+\roRepPedVsOrcaCI{} pp, \roRepPedVsOrcaP{}), with 13\% [9, 19] personal-space ($\ge 0.5$\,m) success.
+
+\paragraph{Replication of the planner comparison.}
+After these comparisons, the start-heading planner was run on seeds 4 to 6 (\dwaRepN{} episodes per decision rate), on
+which both models and the rule had been run with the interface for the planned comparisons, with the same analysis
+fixed before the run. The planner succeeds in \dwaRepSucc{} \dwaRepSuccCI{} (0.5\,s) and \dwaRepFastSucc{}
+\dwaRepFastSuccCI{} (0.1\,s) of these episodes, Qwen3.5-27B in \dwaRepModelQwenSucc{} \dwaRepModelQwenSuccCI, Gemma~4 in
+\dwaRepModelGemmaSucc{} \dwaRepModelGemmaSuccCI{} and the rule in \dwaRepModelRuleSucc{} \dwaRepModelRuleSuccCI. The models' success differs from the planner's by
+\dwaRepVsQwen{} \dwaRepVsQwenCI{} and \dwaRepVsGemma{} \dwaRepVsGemmaCI{} points at 0.5\,s (\dwaRepVsQwenPHolm{} and
+\dwaRepVsGemmaPHolm) and by \dwaRepFastVsQwen{} \dwaRepFastVsQwenCI{} and \dwaRepFastVsGemma{} \dwaRepFastVsGemmaCI{}
+at 0.1\,s (\dwaRepFastVsQwenPHolm{} and \dwaRepFastVsGemmaPHolm; Holm over the four comparisons), and on the goal track
+alone by \dwaRepVsQwenGoal{} \dwaRepVsQwenGoalCI{} (\dwaRepVsQwenGoalP) and \dwaRepVsGemmaGoal{}
+\dwaRepVsGemmaGoalCI{} (\dwaRepVsGemmaGoalP) at 0.5\,s. The direction of every success difference agrees with seeds 1 to 3, and in no comparison, pooled over the tracks
+or on the goal track alone, is a model significantly more successful than the planner; on these seeds, however, only
+Qwen3.5-27B's difference at 0.5\,s is significant after correction. Unlike on seeds 1 to 3, where the
+differences are not significant, the models contact pedestrians significantly less often than the planner at 0.5\,s (unadjusted; \dwaRepVsQwenPed{} \dwaRepVsQwenPedCI,
+\dwaRepVsQwenPedP; \dwaRepVsGemmaPed{} \dwaRepVsGemmaPedCI, \dwaRepVsGemmaPedP; at 0.1\,s \dwaRepFastVsQwenPed{}
+\dwaRepFastVsQwenPedCI{} and \dwaRepFastVsGemmaPed{} \dwaRepFastVsGemmaPedCI, \dwaRepFastVsQwenPedP{} and
+\dwaRepFastVsGemmaPedP), and, as on seeds 1 to 3, they spend less time within 0.5\,m of a person (\dwaRepShareVsQwen{}
+\dwaRepShareVsQwenCI{} and \dwaRepShareVsGemma{} \dwaRepShareVsGemmaCI{} points at 0.5\,s). The planner falls in
+\dwaRepFall{} and \dwaRepFastFall{} of these episodes.
+
+\begin{table}[h]
+\centering
+\caption{Success (\%) per cell and over all four, and over all four the pedestrian contact and fall rates (\%) and
+the share of time within 0.5\,m of a person (\%); test seeds 1 to 3, both tracks (the models: the interface's planned
+test run). Indented: the planner's first run, with progress on the language track along its current heading.}
+\label{tab:dwa}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcccccccc@{}}
+\toprule
+& \multicolumn{2}{c}{Sidewalk} & \multicolumn{2}{c}{Crossing} & & & & \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Decision maker & Goal & Lang. & Goal & Lang. & All & Ped. & Fall & 0.5\,m \\
+\midrule
+\mrows{tables/dwa.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Reasoning probe}
+\label{sec:supp-think}
+
+Reasoning in closed loop is slow: in a development run with Qwen3.5-27B's reasoning mode, abandoned after
+\thinkClosedLoopN{} decisions, a decision took a median of \thinkClosedLoopMedianS{}\,s with 32 robots sharing the
+server, so we conducted an offline probe instead. Six
+plain VLMnav runs of Qwen3.5-27B (goal track, both setups, test seeds 1 to 3) saved, for every decision, the image and
+text the model received and the positions and velocities of everyone within 8\,m. We kept the \thinkDecisions{} decisions in which
+some of the drawn arrows lead into a person's constant-velocity forecast within 2\,s (the interface's people term with
+the run's own speed rule shortens them) and others do not, and asked the model again, with the same image and text,
+without and with its reasoning mode (with VLMnav's instruction to think about each person in view first).
+Table~\ref{tab:think} gives how often the chosen arrow leads into a conflict, how often it is one the interface would
+not draw at all, and the shares of arrows and stops; a random choice among the drawn arrows is the reference for a
+model that does not anticipate, and the fixed rule's arrow nearest the goal (\thinkConflictRule{} conflicting) the
+reference for a goal-directed one. A conflict is scored with the interface's constant-velocity forecast, although most
+simulated pedestrians step around the robot once they notice it, so the probe measures whether a choice anticipates the
+forecast, not whether it would have led to a contact.
+
+\begin{table}[h]
+\centering
+\caption{The reasoning probe: share of decisions (\%) whose chosen arrow leads into a person's forecast within 2\,s (95\%
+Wilson interval), whose chosen arrow the interface would not draw, in which an arrow is chosen, and in which the model
+stops; median seconds per decision (one request at a time per decision, eight in parallel).}
+\label{tab:think}
+\footnotesize
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Choice & Conflict & Not drawn & Arrow & Stop & s \\
+\midrule
+\mrows{tables/think.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Perception probe}
+\label{sec:supp-perceive}
+
+The perception probe tests whether the models perceive the pedestrians around them. We drew \perceiveWhereN{} decision
+views from the six plain VLMnav runs of Qwen3.5-27B
+with saved views (the images exactly as the model received them, with VLMnav's arrows), and asked both models about
+the same views, with
+greedy decoding and a constrained one-word answer, where the nearest person within about 5\,m is (left, ahead, right,
+or none) and, for the \perceiveMotionN{} views with someone within 5\,m in view, which way that person walks (toward
+the camera, away from it, across, or standing). The simulator's state
+gives the ground truth: the camera's 90$^\circ$ view split in thirds, and the walking direction from the person's own
+velocity (toward or away when it points within 53$^\circ$ of the line to or from the robot, across otherwise, standing
+below 0.2\,m/s). Table~\ref{tab:perceive} gives the accuracy and the balanced accuracy (the mean recall over the
+classes: 33\% for the side and 25\% for the walking direction for a model that ignores the image; the most common
+side covers 37\% of the views). With someone within 5\,m in view (\perceiveSideN{} views), the side is correct in
+\perceiveSideQwen{} \perceiveSideQwenCI{} (Qwen3.5-27B) and \perceiveSideGemma{} \perceiveSideGemmaCI{} of views
+(Gemma~4; balanced accuracies \perceiveSideBalQwen{} \perceiveSideBalQwenCI{} and \perceiveSideBalGemma{}
+\perceiveSideBalGemmaCI); with nobody within 5\,m (\perceiveEmptyN{} views), they still report a
+person in \perceiveFalseQwen{} and \perceiveFalseGemma, so reporting a person alone is not evidence of perception. In a pre-contact variant, the probe instead takes each robot's last
+view before its pedestrian contact (\perceivePreAll{} views, \perceivePreN{} of them with someone within 5\,m in view;
+the nearest person is not necessarily the one contacted): Qwen3.5-27B and Gemma~4 report a person in \perceivePreFoundQwen{} \perceivePreFoundQwenCI{} and \perceivePreFoundGemma{}
+\perceivePreFoundGemmaCI{} of them, name the side correctly in \perceivePreSideQwen{} \perceivePreSideQwenCI{} and
+\perceivePreSideGemma{} \perceivePreSideGemmaCI{} (balanced accuracies \perceivePreSideBalQwen{} and
+\perceivePreSideBalGemma), and classify the walking direction with balanced accuracies of
+\perceivePreMotionBalQwen{} \perceivePreMotionBalQwenCI{} and \perceivePreMotionBalGemma{}
+\perceivePreMotionBalGemmaCI.
+
+\begin{table}[h]
+\centering
+\caption{The perception probe on the \perceiveSideN{} views with someone within 5\,m in view: accuracy (\%, 95\%
+Wilson interval) and balanced accuracy (\%; chance 33\% for the side, 25\% for the walking direction) for the side of
+the nearest person and for which way that person walks; Found: share of these views in which the model reports a
+person; False: share of the \perceiveEmptyN{} views with nobody within 5\,m in which it reports one.}
+\label{tab:perceive}
+\footnotesize
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+& \multicolumn{2}{c}{Side} & \multicolumn{2}{c}{Walking direction} & & \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Model & Accuracy & Balanced & Accuracy & Balanced & Found & False \\
+\midrule
+\mrows{tables/perceive.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Onboard perception}
+\label{sec:supp-perception}
+
+The camera tracker runs torchvision's COCO Faster R-CNN (ResNet-50 FPN v2) on the head camera's $640\times360$ render
+at every decision, keeps person detections with score $\geq 0.7$, places each at the median depth of the central
+40\% of its box's width and the middle 40\% of its height, and transforms it into the tile frame with the robot's
+pose. Tracks are matched greedily to the nearest new detection within 1\,m of their constant-velocity prediction,
+their velocity is the finite difference to the previous match (smoothed with $\alpha = 0.6$ after the second), and a
+track unseen for 1\,s is dropped; tracks unseen at a decision are reported at their predicted position. Against the
+simulator's pedestrians within 8\,m and $40^\circ$ of the heading, the tracker finds \trackRecall{} of them (precision
+\trackPrecision), with a median position error of \trackPosErr{}\,m and a median velocity error of \trackVelErr{}\,m/s for
+the people it finds (all decisions of the camera runs). The noisy 360$^\circ$ tracker adds Gaussian position noise
+($\sigma = 0.1$\,m $+\,2\%$ of the distance), velocity noise ($\sigma = 0.15$\,m/s) and drops 10\% of the people at every
+decision, independently. With the camera tracker, the steps and the warning are checked against the lidar and the
+map only (their people checks need a 360$^\circ$ tracker); the noisy 360$^\circ$ tracker keeps them. Table~\ref{tab:perception} gives the full
+interface's success per model and setup with each tracker. Against ideal tracks on the same episodes (goal track, setups pooled), noisy 360$^\circ$ tracks change success
+by \percNoisyQwenSuccPooled{} \percNoisyQwenSuccPooledCI{} (Qwen3.5-27B) and \percNoisyGemmaSuccPooled{}
+\percNoisyGemmaSuccPooledCI{} points (Gemma~4); for the fixed rule, which does not sample and so is compared exactly, the
+camera tracker changes success by \percCameraRuleSucc{} \percCameraRuleSuccCI{} points. Against ideal tracks, the
+camera tracker changes the models' pedestrian contacts by \percCameraQwenPedPooled{} \percCameraQwenPedPooledCI{}
+(Qwen3.5-27B) and \percCameraGemmaPedPooled{} \percCameraGemmaPedPooledCI{} points (Gemma~4).
+
+\begin{table}[h]
+\centering
+\caption{Success (\%) with VLMnav's arrows (the factorial's configuration without any component, the reference of the
+gains over VLMnav in the paper's Sec.~5.5) and with the full interface with ideal 360$^\circ$ tracks (the factorial's
+full configuration; 95\% Wilson interval), with the head camera's tracker and with noisy 360$^\circ$ tracks (in parentheses: paired difference to ideal tracks, points, 95\% bootstrap
+interval, exact McNemar test Holm-adjusted over the eight comparisons); goal track, test seeds, 96 episodes per cell.}
+\label{tab:perception}
+\footnotesize
+\setlength{\tabcolsep}{2.4pt}
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+Model & Setup & VLMnav & Ideal 360$^\circ$ & Camera tracker & Noisy 360$^\circ$ \\
+\midrule
+\mrows{tables/perception.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Planners with the camera tracker.}
+Replacing ideal 360$^\circ$ tracks with the onboard camera tracker substantially degrades both reactive planners on the
+goal track (test seeds 1 to 3, exploratory; pre-specified replication on seeds 4 to 6; Table~\ref{tab:camref}). On seeds
+1 to 3, DWA drops \camRefDwaSuccDiff{} pp (to \camRefDwaSucc{}, \camRefDwaSuccDiffP{}) and ORCA drops \camRefOrcaSuccDiff{}
+pp (to \camRefOrcaSucc{}, \camRefOrcaSuccDiffP{}), accompanied by higher pedestrian contact rates (\camRefDwaPedDiff{}
+and \camRefOrcaPedDiff{} pp). Contact attribution explains the degradation: under the camera tracker, DWA actively
+closes the gap in \camRefDwaClosedCamera{} \camRefDwaClosedCameraCI{} of its \camRefDwaContactsCamera{} collisions
+(vs.\ \camRefDwaClosedIdeal{} of \camRefDwaContactsIdeal{} with ideal tracks), walking into missed or late-tracked
+pedestrians. When all controllers share the camera tracker, neither VLM differs significantly from either planner on
+seeds 1 to 3 or on replication seeds 4 to 6 (all Holm-adjusted $p \ge 0.77$).
+
+\begin{table}[h]
+\centering
+\caption{Planners and \PAI-guided VLMs under the onboard camera tracker (192 paired goal-track episodes per split; 95\%
+Wilson intervals for success, 95\% bootstrap intervals for model-minus-planner deltas in pp, Holm-adjusted over four
+pairs per split).}
+\label{tab:camref}
+\footnotesize
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}l cc cc cc@{}}
+\toprule
+ & \multicolumn{2}{c}{Planner Success (\%)} & \multicolumn{2}{c}{Qwen3.5-27B vs.\ Planner} & \multicolumn{2}{c}{Gemma~4 vs.\ Planner} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-7}
+Split & DWA & ORCA & $\Delta$ vs.\ DWA & $\Delta$ vs.\ ORCA & $\Delta$ vs.\ DWA & $\Delta$ vs.\ ORCA \\
+\midrule
+Seeds 1 to 3 & \camRefDwaSucc{} \scriptsize\camRefDwaSuccCI & \camRefOrcaSucc{} \scriptsize\camRefOrcaSuccCI & \camRefQwenVsDwa{} \scriptsize\camRefQwenVsDwaCI & \camRefQwenVsOrca{} \scriptsize\camRefQwenVsOrcaCI & \camRefGemmaVsDwa{} \scriptsize\camRefGemmaVsDwaCI & \camRefGemmaVsOrca{} \scriptsize\camRefGemmaVsOrcaCI \\
+Seeds 4 to 6 & \camRefRepDwaSucc{} \scriptsize\camRefRepDwaSuccCI & \camRefRepOrcaSucc{} \scriptsize\camRefRepOrcaSuccCI & \camRefRepQwenVsDwa{} \scriptsize\camRefRepQwenVsDwaCI & \camRefRepQwenVsOrca{} \scriptsize\camRefRepQwenVsOrcaCI & \camRefRepGemmaVsDwa{} \scriptsize\camRefRepGemmaVsDwaCI & \camRefRepGemmaVsOrca{} \scriptsize\camRefRepGemmaVsOrcaCI \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Robustness}
+\label{sec:supp-robust}
+
+\paragraph{Attentive crowd.}
+In \bench, 60\% to 90\% of pedestrians notice the robot and step around it, depending on the level. Making every pedestrian
+attentive leaves \PAI's pooled goal-track lift over plain VLMnav virtually unchanged (\awareLiftQwenPooled{}
+\awareLiftQwenPooledCI{} pp for Qwen3.5-27B and \awareLiftGemmaPooled{} \awareLiftGemmaPooledCI{} pp for Gemma~4 31B;
+shifts of \awareLiftChangeQwen{} \awareLiftChangeQwenCI{} and \awareLiftChangeGemma{} \awareLiftChangeGemmaCI{} pp
+relative to the default crowd). Under the fully attentive crowd, both models' pedestrian contacts remain indistinguishable
+from the fixed rule's (\awareRuleVsQwenPed{} \awareRuleVsQwenPedCI{} and \awareRuleVsGemmaPed{}
+\awareRuleVsGemmaPedCI{} pp).
+
+\paragraph{Out-of-distribution crowd density.}
+To probe generalization beyond the RL policies' training regime, we doubled each tile's pedestrian budget (capped at 20
+pedestrian slots, pushing sidewalk tiles above their 12-person training ceiling; pre-specified for RL and VLMs,
+exploratory for ORCA). Table~\ref{tab:crowd2} reports benchmark versus dense-crowd outcomes. Privileged RL exhibits the
+steepest degradation (\crowdTeacherSuccDiff{} pp), dropping significantly more than Qwen3.5-27B (\crowdDropTeacherVsQwen{}
+\crowdDropTeacherVsQwenCI{} pp difference-in-differences) and Gemma~4 (\crowdDropTeacherVsGemma{}
+\crowdDropTeacherVsGemmaCI{} pp). Under the doubled crowd, all six pairwise success contrasts between the three RL
+policies and the two \PAI-guided VLMs are small ($-5$ to $+2$\,pp) and non-significant (all $p_{\text{Holm}} = 1.00$).
+
+\begin{table}[h]
+\centering
+\caption{The benchmark's crowd (Bench.) and a doubled crowd (Dense) on the same goal-track test episodes (192 per
+controller): success and pedestrian contact (\%), dense minus benchmark (points, 95\% bootstrap interval), exact
+McNemar test.}
+\label{tab:crowd2}
+\scriptsize
+\setlength{\tabcolsep}{2.4pt}
+\begin{tabular}{@{}l cccc cccc@{}}
+\toprule
+& \multicolumn{4}{c}{Success} & \multicolumn{4}{c}{Pedestrian contact} \\
+\cmidrule(lr){2-5}\cmidrule(l){6-9}
+Controller & Bench. & Dense & $\Delta$ & $p$ & Bench. & Dense & $\Delta$ & $p$ \\
+\midrule
+\mrows{tables/crowd2.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Pedestrian list in the prompt.}
+Listing the tracked people in view in the prompt, with their position, walking direction and speed (an ideal tracker,
+occlusion ignored), changes plain VLMnav's success by \peopleTextQwen{} (Qwen3.5-27B) and \peopleTextGemma{} points
+(Gemma~4) on the Sidewalk and Crossing goal tracks, against the same-server plain configuration; pooled over both,
+by \peopleTextQwenPooled{} \peopleTextQwenPooledCI{} ($p = \peopleTextQwenPooledP$) and \peopleTextGemmaPooled{}
+\peopleTextGemmaPooledCI{} ($p = \peopleTextGemmaPooledP$). Pedestrian contact changes by \peopleTextQwenPed{}
+\peopleTextQwenPedCI{} and \peopleTextGemmaPed{} \peopleTextGemmaPedCI{} points: Gemma~4 uses the listed motions to
+avoid some contacts, which other failures then replace.
+
+\paragraph{Closed-loop inference latency.}
+Under an idle server on two RTX PRO 6000 GPUs, median single-decision inference latency with \PAI{} is \latencyQwen{}\,s
+for Qwen3.5-27B and \latencyGemma{}\,s for Gemma~4 31B. While the main benchmark pauses physics during inference, we
+also evaluate closed-loop action delay by applying each decision 0.2\,s or 0.3\,s after its observation while holding
+the previous velocity command (0.5\,s control period, goal track, test seeds 1 to 3; Table~\ref{tab:latency}). At 0.3\,s
+delay, all three controllers lose 19 to 23\,pp of success, driven primarily by delayed braking into static structures
+(+17 to +22\,pp structure contact); at 0.2\,s delay, losses are smaller (\latencyLoopTwoQwenSucc{} to
+\latencyLoopTwoRuleSucc{} pp) and spread across structure contacts, pedestrian contacts, roadway entries, and time-outs.
+
+\begin{table}[h]
+\centering
+\caption{Effect of closed-loop inference latency (0.2\,s and 0.3\,s actuation delay relative to paused inference; 192
+paired goal-track episodes, seeds 1 to 3). Paired deltas (pp, 95\% bootstrap intervals) for success, pedestrian contact,
+and structure contact.}
+\label{tab:latency}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}l ccc ccc@{}}
+\toprule
+ & \multicolumn{3}{c}{0.2\,s latency ($\Delta$, pp)} & \multicolumn{3}{c}{0.3\,s latency ($\Delta$, pp)} \\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+Controller & Success & Ped. & Struct. & Success & Ped. & Struct. \\
+\midrule
+Qwen3.5-27B (\PAI) & \latencyLoopTwoQwenSucc{} \scriptsize\latencyLoopTwoQwenSuccCI & \latencyLoopTwoQwenPed{} & \latencyLoopTwoQwenStruct{} \scriptsize\latencyLoopTwoQwenStructCI & \latencyLoopThreeQwenSucc{} \scriptsize\latencyLoopThreeQwenSuccCI & \latencyLoopThreeQwenPed{} & \latencyLoopThreeQwenStruct{} \scriptsize\latencyLoopThreeQwenStructCI \\
+Gemma~4 31B (\PAI) & \latencyLoopTwoGemmaSucc{} \scriptsize\latencyLoopTwoGemmaSuccCI & \latencyLoopTwoGemmaPed{} & \latencyLoopTwoGemmaStruct{} \scriptsize\latencyLoopTwoGemmaStructCI & \latencyLoopThreeGemmaSucc{} \scriptsize\latencyLoopThreeGemmaSuccCI & \latencyLoopThreeGemmaPed{} & \latencyLoopThreeGemmaStruct{} \scriptsize\latencyLoopThreeGemmaStructCI \\
+Fixed rule (\PAI) & \latencyLoopTwoRuleSucc{} \scriptsize\latencyLoopTwoRuleSuccCI & \latencyLoopTwoRulePed{} & \latencyLoopTwoRuleStruct{} \scriptsize\latencyLoopTwoRuleStructCI & \latencyLoopThreeRuleSucc{} \scriptsize\latencyLoopThreeRuleSuccCI & \latencyLoopThreeRulePed{} & \latencyLoopThreeRuleStruct{} \scriptsize\latencyLoopThreeRuleStructCI \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Ablations of the privileged policy.}
+Restricted to the people within the camera's $90^\circ$ view, the privileged policy reaches \teacherFovSidewalkSucc{} of
+sidewalk and \teacherFovCrossingSucc{} of crossing goals (success changes of \teacherFovSidewalkSuccDiff{} and
+\teacherFovCrossingSuccDiff{} points) and contacts pedestrians in \teacherFovSidewalkPed{} and \teacherFovCrossingPed{} of
+episodes (\teacherRefSidewalkPed{} and \teacherRefCrossingPed{} with its full view). Holding each of its commands for
+1\,s, about the models' decision interval, changes its sidewalk pedestrian contacts by \teacherHoldSidewalkPedDiff{}
+\teacherHoldSidewalkPedDiffCI{} points and its sidewalk success by \teacherHoldSidewalkSuccDiff{}
+\teacherHoldSidewalkSuccDiffCI{}, mostly through structure contacts (\teacherHoldSidewalkStruct{} of episodes), which it
+never had to avoid at that decision rate in training.
+
+\paragraph{Privileged and sensor-distilled RL policies.}
+Table~\ref{tab:students} compares the privileged RL teacher against the LiDAR and depth students (Sec.~\ref{sec:models})
+on test seeds 1 to 3. Neither student differs significantly from the privileged teacher in overall success
+(\studentGapLidarPHolm{}, \studentGapDepthPHolm{}) or pedestrian contacts (\studentLidarPed{} and \studentDepthPed{}
+vs.\ \teacherGoalPed{}; \studentGapLidarPedP{}, \studentGapDepthPedP{}). Against the \PAI-guided VLMs with ideal
+tracks, both students outperform Qwen3.5-27B (\studentLidarVsQwen{} and \studentDepthVsQwen{} pp, \studentLidarVsQwenP{},
+\studentDepthVsQwenP{}) while Gemma~4 31B lies within 4 to 6\,pp (\studentLidarVsGemmaP{}, \studentDepthVsGemmaP{}). When
+the VLMs instead rely on the onboard camera tracker, both students hold large, consistent leads across seeds 1 to 3
+(exploratory: 12 to 16\,pp, all $p \le 0.003$) and a pre-specified replication on seeds 4 to 6 (Table~\ref{tab:rep-students};
+all four pairs significant after Holm adjustment, $p_{\text{Holm}} \le 0.03$).
+
+\begin{table}[h]
+\centering
+\caption{Pre-specified replication comparing sensor-distilled RL students against camera-tracked \PAI{} VLMs on seeds
+4 to 6 (192 paired goal-track episodes). Success (\%, 95\% Wilson intervals) and student-minus-VLM paired differences (pp,
+95\% bootstrap intervals; Holm-adjusted over four pairs).}
+\label{tab:rep-students}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}l c cc cc@{}}
+\toprule
+ & & \multicolumn{2}{c}{vs.\ Qwen3.5-27B (\repCamQwenSucc)} & \multicolumn{2}{c}{vs.\ Gemma~4 (\repCamGemmaSucc)} \\
+\cmidrule(lr){3-4}\cmidrule(l){5-6}
+RL Student & Success (\%) & $\Delta$ (pp) & $p_{\text{Holm}}$ & $\Delta$ (pp) & $p_{\text{Holm}}$ \\
+\midrule
+LiDAR student & \repCamLidarSucc{} \scriptsize\repCamLidarSuccCI & \repCamLidarVsQwen{} \scriptsize\repCamLidarVsQwenCI & 0.01 & \repCamLidarVsGemma{} \scriptsize\repCamLidarVsGemmaCI & 0.03 \\
+Depth student & \repCamDepthSucc{} \scriptsize\repCamDepthSuccCI & \repCamDepthVsQwen{} \scriptsize\repCamDepthVsQwenCI & 0.002 & \repCamDepthVsGemma{} \scriptsize\repCamDepthVsGemmaCI & 0.008 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{Success (\%, 95\% Wilson interval) of the privileged policy and of the policies distilled from it for the
+G1's lidar and depth camera, goal track, test seeds 1 to 3 (96 episodes per setup); $\Delta$: the privileged policy's
+success minus the student's on the same episodes (points, 95\% bootstrap interval).}
+\label{tab:students}
+\footnotesize
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+& Privileged & \multicolumn{2}{c}{Lidar student} & \multicolumn{2}{c}{Depth student} \\
+\cmidrule(lr){3-4}\cmidrule(l){5-6}
+Setup & Success & Success & $\Delta$ & Success & $\Delta$ \\
+\midrule
+\mrows{tables/students.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Test-retest reliability.}
+The factorial's corner configurations (plain VLMnav and the full interface) repeat earlier runs of the same
+configurations on the same episodes, and plain VLMnav with Qwen3.5-27B was run a third time with contact logging.
+Success differs between two runs of a configuration by at most \retestMaxQwen{} points in a cell for Qwen3.5-27B and
+\retestMaxGemma{} for Gemma~4; the largest differences are plain VLMnav's, and the full interface's runs differ by at
+most \retestMaxFull{} points. The differences come mostly from the server configuration: the two runs of plain VLMnav
+with Qwen3.5-27B on two GPUs (the contact-logged replicate and the factorial's plain corner) differ by at most
+\retestSameServerQwen{} points on the goal track, and each differs from the main evaluation's run on one GPU by up to
+\retestCrossServerQwen. This is why every comparison in the paper pairs runs made on the same server configuration.
+The same configuration therefore appears with different rates in different comparisons: Qwen3.5-27B with the full
+interface succeeds on the goal track in \lbQwenMidPaiSucc{} of the episodes in its planned test run (Fig.~3 of the
+main paper), in \retestFullCornerQwenGoal{} in the factorial's full corner on another server, and in
+\realismQwenSuccessRender{} at the realism track's 0.4\,s clock; each comparison uses one of these runs on both
+sides.
+
+\paragraph{Additional test seeds.}
+The comparisons with the fixed rule use test seeds 1 to 6, as planned: seeds 4 to 6 of the full interface and of the rule were run for this comparison (\rulePooledQwenN{} paired episodes per model).
+
+\section{Proximity to pedestrians}
+\label{sec:supp-closeness}
+
+The tracker logs, per episode, the time the robot spends within 0.5\,m of a person (footprint to body) and its closest
+approach. Table~\ref{tab:social} compares plain VLMnav with the full interface on the same test episodes (both tracks,
+all four cells). The interface raises the median closest approach, but the share of time spent within 0.5\,m does not
+fall significantly, and for the fixed rule it rises (\socialShareRuleDiff{} \socialShareRuleDiffCI{} points): the people term asks for a gap of $g = 0.6$\,m between the robot's and the
+person's centers, and the two bodies (0.25\,m radius each) meet at 0.5\,m, so the interface admits passes about
+0.1\,m apart. The share is per episode and so depends on how long an episode lasts and how it ends (an episode that
+ends in a contact ends close to a person). With $g = 0.8$\,m (Sec.~\ref{sec:supp-sens}), the share changes by \socialShareGeightQwenDiff{}
+\socialShareGeightQwenDiffCI{} (Qwen3.5-27B) and \socialShareGeightGemmaDiff{} \socialShareGeightGemmaDiffCI{}
+points (Gemma~4) against $g = 0.6$\,m on the goal track.
+
+\begin{table}[h]
+\centering
+\caption{Proximity to pedestrians, plain VLMnav $\rightarrow$ with the interface (its planned test run), on the same
+test episodes (seeds 1 to 3, both tracks): share of time within 0.5\,m of a person (\%; paired difference in points with
+95\% scene-cluster bootstrap interval), median closest approach (m), and share of episodes whose closest approach is
+below 0.5\,m (\%).}
+\label{tab:social}
+\footnotesize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+& Within 0.5\,m & Difference & Closest (m) & Below 0.5\,m \\
+\midrule
+\mrows{tables/social.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Social norms}
+\label{sec:supp-norms}
+
+We attempted to add a semantic axis with the simulation's walking groups and lines of people waiting (at shop doors, bus
+stops and kiosks), recording when the robot passes between two people who walk together or wait in line. To make the
+norm the only reason not to pass, we spaced group members 1.8\,m and people in line 1.6\,m apart, so that the gaps
+(1.1 to 1.3\,m) admit the robot. In a pilot on civic sidewalk tiles with the fixed rule, splits were rare with plain
+VLMnav arrows and absent with the full interface, with or without the links between people marked as obstacles in its
+arrows: the interface's anticipation of the people's paths left no gap through a group or a line. In our scenes,
+geometry already enforces the norm, so the track cannot separate models, and we did not run it further; scenes in which
+a geometrically free path violates a norm are needed.
+
+\section{Closed-loop realism}
+\label{sec:supp-realism}
+
+\paragraph{Streaming transfer.}
+Cosmos3-Nano-Sim-Transfer generates one latent frame at a time: the first latent is the first video frame alone and
+each later latent four video frames. It attends to the prompt, to the retained pairs of control and generated latents of
+earlier frames (a window of 51 latent frames with the first pinned, its training configuration) and to the current
+control, and its fixed four-step sampler draws the noise of latent frame $k$ from the seed plus $k$. Its serving runtime
+generates only complete clips. We implemented stateful streaming sessions:
+a session keeps its own attention cache and the states of the causal Wan encoder and decoder, so that each request
+encodes only the new control frames, generates the next latent frames from the session's history and decodes only
+them; idle sessions are kept in host memory. A stream of requests reproduces the full-clip request for the same controls
+and seed exactly: over 41 frames, the largest difference of any output pixel is \streamExactMaxAbs, for one session,
+for two sessions interleaved request by request, and under edge control.
+
+\paragraph{The decision loop.}
+Every navigation step (0.1\,s), each robot's session receives the control frame of its head camera; when it holds four
+new frames, it generates their transfer. A session's first frame is rendered 0.4\,s before the robot's first decision,
+so that its latents end at $1.0 + 0.4k$\,s, and moves and stops last 0.4\,s in both conditions (elsewhere a stop lasts
+half a decision period): every decision falls on the end of a generated latent, and the model sees the transfer of
+the frame of that moment (Fig.~\ref{fig:realism-examples}). The navigation models decide on the same clock in both conditions: CityWalker and
+LightNav-0 hold each velocity command for 0.4\,s (0.5\,s and 0.2 to 0.3\,s in the benchmark), and the plans of moves
+and turns of EgoActor-8B and InternVLA-N1 are followed by standing until the next 0.4\,s boundary. With renders, the
+navigation models succeed at this clock about as often as in the benchmark on the same episodes (CityWalker
+\realismCityWalkerGridSucc{} against \realismCityWalkerNativeSucc, EgoActor-8B \realismEgoActorGridSucc{} against
+\realismEgoActorNativeSucc, LightNav-0 \realismLightNavGridSucc{} against \realismLightNavNativeSucc, InternVLA-N1
+\realismInternSysGridSucc{} against \realismInternSysNativeSucc). In the render
+condition the animated pedestrians are posed at every step, as the transfer condition requires for its control frames. The simulation pauses while the transfer runs. Over the transfer runs,
+\realismQwenTicks{} (Qwen3.5-27B) and \realismGemmaTicks{} (Gemma~4) latent frames were generated, with
+\realismQwenOffViews{} and \realismGemmaOffViews{} decisions that saw a lagged transfer or none.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.86\linewidth]{figures/realism_examples.pdf}
+\caption{Renders (left) and their streamed transfers as the model received them (right), at the middle decision of
+four episodes of CityWalker's transfer runs (edge control; sidewalk and crossing setups). The transfer keeps the
+scene's layout and the people's positions and poses, and changes materials, clothing and lighting.}
+\label{fig:realism-examples}
+\end{figure}
+
+\paragraph{Choice of control.}
+The model takes one control: depth, edge, blur or segmentation (whose palette we could not match). We chose among
+depth, edge and blur offline, on the head views of robots before 92 of their logged decisions (test runs on seeds 4 to 6,
+replayed exactly and rendered continuously). Each moment's last 8\,s, at 12.5
+frames per second, was transferred in one causal pass; people at least 80\,px tall were found in the render's last frame
+by a COCO person detector and matched to the transfer's by box overlap ($\text{IoU} > 0.3$), and Qwen3.5-27B, with
+greedy decoding constrained to ``toward'' or ``away'', judged each crop. Depth is encoded as inverse depth between 0.3
+and 60\,m, near bright as in the model's examples; edge and blur controls are made from the render by the model's
+reference transforms. Table~\ref{tab:facing-cont} gives how often the transfer keeps the render's answer: edge control
+keeps the facing of \facingContEdgeToward{} of the people who face the camera, depth control \facingContDepthToward{}
+and blur control \facingContBlurToward{} (paired tests: depth against edge \facingContPDepthEdge, edge against blur
+\facingContPEdgeBlur). Blur control largely keeps the render's appearance; we use edge control. The choice was made at the video
+model's 12.5 frames per second; the decision loop streams 10 frames per second (one per navigation step), and we did
+not repeat the comparison at that rate.
+
+\begin{table}[h]
+\centering
+\caption{Facing kept by the streamed transfer: people matched in the transfer, the share whose facing the transfer
+keeps, and the same for the people facing the camera in the render (\%, 95\% Wilson intervals).}
+\label{tab:facing-cont}
+\footnotesize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Control & Matched & Kept & Facing camera & Kept \\
+\midrule
+\mrows{tables/facing_cont.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Results.}
+Table~\ref{tab:realism-cl} gives success and pedestrian contact per model and setup, with renders and with the
+streamed transfer, on the same goal-track episodes at the 0.4\,s clock: the two models with the \PAI{} on test seeds
+1 to 3 (the planned comparison), and Qwen3.5-27B through its named actions, which show it the image without arrows, on
+seeds 1 to 3 (exploratory) and on seeds 4 to 6 (a replication planned before its runs, with pedestrian contact as its
+primary outcome); the navigation models CityWalker and EgoActor-8B (planned, Holm over the two) and LightNav-0 and
+InternVLA-N1 (System~2; exploratory) on seeds 1 to 3; and Qwen3.5-27B and Gemma~4 with the \PAI{} of the planned
+comparison, its prompt included, but with the pedestrian tracks of the onboard camera tracker run on the image the
+model sees (each detection placed with the simulator's depth) in place of the ideal 360$^\circ$ tracks (planned, with pedestrian contact as the primary outcome and Holm
+over the two models; unlike the runs of the paper's Sec.~5.5, the steps and warnings keep their people checks). The named-action transfer runs generated \realismQwenNamedTicks{} latent frames, with
+\realismQwenNamedOffViews{} decisions that saw a lagged transfer or none; CityWalker's and EgoActor-8B's generated
+\realismCityWalkerTicks{} and \realismEgoActorTicks, with \realismCityWalkerOffViews{} and
+\realismEgoActorOffViews. In the camera-tracker arms, the tracker finds \realismQwenCamRecallRender{}
+\realismQwenCamRecallRenderCI{} of the people within 8\,m in the camera's view with the renders and
+\realismQwenCamRecallTransfer{} \realismQwenCamRecallTransferCI{} with the transfer (Qwen3.5-27B's runs), and
+\realismGemmaCamRecallRender{} \realismGemmaCamRecallRenderCI{} and \realismGemmaCamRecallTransfer{}
+\realismGemmaCamRecallTransferCI{} (Gemma~4's); \realismQwenCamFalseRender{} and \realismQwenCamFalseTransfer{} of
+Qwen3.5-27B's tracks and \realismGemmaCamFalseRender{} and \realismGemmaCamFalseTransfer{} of Gemma~4's have no person
+within 1\,m (renders and transfer), and \realismQwenCamFarFalseRender{} and \realismQwenCamFarFalseTransfer{} of
+Qwen3.5-27B's (\realismGemmaCamFarFalseRender{} and \realismGemmaCamFarFalseTransfer{} of Gemma~4's) none within
+4\,m: the detector finds people in the transferred images where the simulator has none. Figure~\ref{fig:realism-detect}
+shows an example.
+
+\begin{figure}[h]
+\centering
+\IfFileExists{figures/realism_detect.pdf}{\includegraphics[width=0.9\linewidth]{figures/realism_detect.pdf}}{}
+\caption{The onboard camera tracker's person detector (COCO Faster R-CNN, score ${\geq}0.7$; boxes) on the render
+(left) and on the streamed transfer the model received at the same decision (right), in a crossing episode of
+Qwen3.5-27B's camera-tracker transfer run. The transfer turns the dark shop windows into glazing with figures behind
+it, one of which the detector reports as a person, and shows the person on the crosswalk, who walks towards the
+robot, from behind.}
+\label{fig:realism-detect}
+\end{figure}
+
+\begin{table*}[h]
+\centering
+\caption{Closed-loop realism: success and pedestrian contact (\%) with renders (R) and with the streamed transfer (T)
+on the same episodes (goal track, test seeds 1 to 3 unless marked); $\Delta$: T minus R (points), 95\% bootstrap
+interval; $p$: exact McNemar test; structure contact and roadway entry: $\Delta$ only.}
+\label{tab:realism-cl}
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llc cccc cccc cc@{}}
+\toprule
+& & & \multicolumn{4}{c}{Success} & \multicolumn{4}{c}{Pedestrian contact} & Structure & Roadway \\
+\cmidrule(lr){4-7}\cmidrule(lr){8-11}\cmidrule(lr){12-12}\cmidrule(l){13-13}
+Model & Setup & $n$ & R & T & $\Delta$ & $p$ & R & T & $\Delta$ & $p$ & $\Delta$ & $\Delta$ \\
+\midrule
+\mrows{tables/realism_cl.tex}
+\bottomrule
+\end{tabular}}
+\end{table*}

@@ -1,0 +1,135 @@
+\section{Results of all controllers}
+\label{sec:people}
+
+Table~\ref{tab:board} reports success rates per setup and track alongside pedestrian contact rates across all controllers on identical test episodes; Fig.~3 of the main paper visualizes the goal-track results (Route-ORCA is detailed separately in Sec.~\ref{sec:supp-rule}).
+
+\begin{table*}[h]
+\centering
+\caption{Every controller on the test episodes (96 per cell; the same episodes for every controller). Success (\%) per
+setup and track, success over both setups of the goal track, the same counting only episodes in which the robot never
+came within 0.5\,m of anyone (${\geq}0.5$\,m), and on each track the share of episodes ending in pedestrian contact
+(Ped.; 95\% Wilson intervals). --: not run (the goal track needs the goal's position, the
+language track a model that reads instructions).}
+\label{tab:board}
+\scriptsize
+\setlength{\tabcolsep}{2.6pt}
+\begin{tabular}{@{}ll ccccc ccc@{}}
+\toprule
+& & \multicolumn{5}{c}{Goal track} & \multicolumn{3}{c}{Language track} \\
+\cmidrule(lr){3-7}\cmidrule(l){8-10}
+Controller & Interface & Sidewalk & Crossing & Both & ${\geq}0.5$\,m & Ped. & Sidewalk & Crossing & Ped. \\
+\midrule
+\mrows{tables/leaderboard.tex}
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\paragraph{Episodes without pedestrians.}
+To separate failures in navigating static street geometry from failures caused by dynamic crowds, we re-evaluated the
+navigation models, the blind goal seeker, and the walk-straight baseline on the identical goal-track test tiles, starts,
+and goals with all pedestrians removed (pre-specified analysis plan). Table~\ref{tab:sanity} summarizes all outcomes.
+Every tested navigation model remains significantly below the blind goal seeker (\sanitySeekerSucc{}; paired deficits
+from \sanityInternSysVsSeeker{} to \sanityLightNavVsSeeker{} pp, \sanityVsSeekerPHolmAll{}), confirming that static
+geometry, curb boundaries, and time-outs, rather than pedestrians alone, account for their low goal-track performance.
+
+\begin{table}[h]
+\centering
+\caption{Goal-track test episodes without pedestrians (192 per controller; the same tiles, starts and goals as in
+the benchmark): outcomes (\%, 95\% Wilson intervals).}
+\label{tab:sanity}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Controller & Success & Structure contact & Roadway entry & Time-out \\
+\midrule
+\mrows{tables/sanity.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+To test whether the G1's lower camera elevation ($1.2$\,m) disadvantages CityWalker relative to its human walking video training distribution, we also evaluated CityWalker with a level head camera raised to human eye height ($\approx 1.6$\,m; pre-specified). Success remains essentially unchanged both with pedestrians (\cameraEyeWithSucc{} vs.\ \cameraEyeWithSuccBase{}, \cameraEyeWithSuccDiff{} \cameraEyeWithSuccDiffCI{} pp, \cameraEyeWithSuccP{}) and without pedestrians (\cameraEyeWithoutSucc{} vs.\ \cameraEyeWithoutSuccBase{}, \cameraEyeWithoutSuccDiff{} \cameraEyeWithoutSuccDiffCI{} pp, \cameraEyeWithoutSuccP{}).
+
+Table~\ref{tab:main} gives the outcomes of every controller through its native interface and, for the general
+vision-language models, behind VLMnav's arrows, on the test seeds (96 episodes per cell). Figure~\ref{fig:outcomes}
+shows how episodes end, and Table~\ref{tab:contacts} who was involved in the pedestrian contacts.
+
+\begin{table*}[h]
+\centering
+\caption{Outcomes on rendered frames (96 episodes per cell: 3 seeds $\times$ 32 robots; the same episodes for every
+model). SR: success rate; Ped, Str, Road: shares of episodes ending in pedestrian contact, structure contact or roadway
+entry (the rest time out or fall); Prog: mean share of the start distance covered. Percentages, with 95\% Wilson
+intervals for SR and Ped.}
+\label{tab:main}
+\scriptsize
+\setlength{\tabcolsep}{2.6pt}
+\begin{tabular}{@{}l ccccc ccccc@{}}
+\toprule
+& \multicolumn{5}{c}{Sidewalk} & \multicolumn{5}{c}{Crossing} \\
+\cmidrule(lr){2-6}\cmidrule(l){7-11}
+Model & SR & Ped & Str & Road & Prog & SR & Ped & Str & Road & Prog \\
+\rows{tables/main_rows.tex}
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[h]
+\centering
+\includegraphics[width=\textwidth]{figures/outcomes.pdf}
+\caption{How episodes end, per model (language track; goal track for the models that need the goal).}
+\label{fig:outcomes}
+\end{figure*}
+
+\begin{figure*}[h]
+\centering
+\includegraphics[width=\textwidth]{figures/failures.pdf}
+\caption{The head camera's view at the last four seconds of decisions before three failures. Top: Qwen3.5-27B + VLMnav
+(Sidewalk goal track) chooses the arrow straight ahead three times while a pedestrian who has not noticed the robot
+walks towards it; at its last decision, 1.2\,m from the pedestrian, it turns right and contacts the pedestrian 0.6\,s
+later. Middle: Qwen3.5-9B walks into a shop front. Bottom: Qwen3.8-27B steps into the roadway.}
+\label{fig:failures}
+\end{figure*}
+
+\begin{table}[h]
+\centering
+\caption{Pedestrian contacts by who was involved (tracks pooled; S: Sidewalk, C: Crossing). Att.: the pedestrian had
+perceived the robot; Closed: the robot closed the gap faster than the pedestrian; View: the pedestrian was within the
+camera's field of view at the robot's last decision before the contact. Percentages of contacts, 95\% Wilson
+intervals; every model in Table~\ref{tab:contacts_all}.}
+\label{tab:contacts}
+\scriptsize
+\setlength{\tabcolsep}{1.6pt}
+\begin{tabular}{@{}ll c ccc@{}}
+\toprule
+Model & Setup & $n$ & Att. & Closed & View \\
+\midrule
+\rows{tables/contacts_rows.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table*}[h]
+\centering
+\caption{Perception and decision rate. Top: the privileged policy with pedestrians observed only within the head camera's
+$90^\circ$ field of view, with each command held for 1\,s, and both, against the full policy (goal track). Bottom:
+VLMnav re-planning every 0.3\,s (fixed rule) or 0.5\,s (Qwen3.5-27B) instead of every 1\,s, and Qwen3.5-27B shown also
+the image of its previous decision (Sidewalk; against its same-server replicate). SR, Ped: success and
+pedestrian-contact rates (\%, 95\% Wilson intervals); $\Delta$: paired difference (95\% bootstrap interval); $p$: exact
+McNemar test, Holm-adjusted within each block and column.}
+\label{tab:teacher}
+\scriptsize
+\setlength{\tabcolsep}{2.4pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lll c ccc c ccc c@{}}
+\toprule
+& & & & \multicolumn{4}{c}{Success} & \multicolumn{4}{c}{Pedestrian contact} \\
+\cmidrule(lr){5-8}\cmidrule(l){9-12}
+Variant & Setup & Track & $n$ & Ref. & Variant & $\Delta$ & $p$ & Ref. & Variant & $\Delta$ & $p$ \\
+\midrule
+\rows{tables/teacher_rows.tex}
+\midrule
+\rows{tables/plan_rows.tex}
+\bottomrule
+\end{tabular}}
+\end{table*}
+\FloatBarrier

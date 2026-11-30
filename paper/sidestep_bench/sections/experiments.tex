@@ -1,0 +1,240 @@
+\section{Experiments}
+\label{sec:exp}
+
+We evaluate \numModels{} open foundation models (\numConfigs{} model-interface configurations) alongside classical planners and RL policies on identical held-out episodes (test seeds 1 to 3; 192 paired episodes per track). Our analysis proceeds from broad cross-family benchmarking (Sec.~\ref{sec:board}) to causal failure diagnosis (Sec.~\ref{sec:fail}), factorial decomposition of \PAI{} (Sec.~\ref{sec:factorial}), stress-testing against planning and learned references under onboard tracking and out-of-distribution crowds (Secs.~\ref{sec:rule} and~\ref{sec:perception}), and closed-loop visual realism transfer (Sec.~\ref{sec:realism}). Full per-cell breakdowns appear in the supplement.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/leaderboard.pdf}
+\caption{\textbf{Goal-track success rates across all controllers.} Rates over 192 paired test episodes with 95\% Wilson score intervals. \emph{Left:} Specialized navigation/VLA models (native interfaces) and reference controllers; hollow squares show the same episodes with all pedestrians removed. \emph{Right:} General and embodied-reasoning VLMs evaluated via named actions, static VLMnav arrows, and \PAI{} (plus a post hoc run of Hy-Embodied-VLM-1.0 without recovery steps). Because \PAI{} runs used separate inference servers from the initial evaluation, all paired lifts reported in the text compare same-server runs. Vertical lines mark the blind goal seeker, privileged RL policy, and Route-ORCA.}
+\label{fig:leaderboard}
+\end{figure*}
+
+\subsection{Benchmark Overview Across Controller Families}
+\label{sec:board}
+
+To determine whether current foundation models meet the safety bar for shared urban spaces, we first benchmark every model family on the goal track against blind kinematic baselines, classical planners, and sensor-trained RL policies. Figure~\ref{fig:leaderboard} visualizes all configurations, and Table~\ref{tab:summary} summarizes headline success, pedestrian contact, and personal-space ($\ge 0.5$\,m) clearance rates across representative controllers.
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Goal-track summary across representative controllers.} Results over 192 paired test episodes (95\% Wilson intervals in brackets). Clear ($\ge 0.5$\,m) counts only successes maintaining at least 0.5\,m body-to-body separation from every pedestrian. Full 33-configuration results appear in the supplement.}
+\label{tab:summary}
+\footnotesize
+\setlength{\tabcolsep}{3.0pt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Controller (Interface) & Success (\%) & Ped.\ (\%) & $\ge 0.5$\,m (\%) \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Specialized navigation \& VLA models (native)}} \\
+CityWalker & \lbCityWalkerSucc{} \scriptsize\lbCityWalkerSuccCI & \lbCityWalkerPed{} & \lbCityWalkerSpace{} \\
+LightNav-0 & \lbLightNavSucc{} \scriptsize\lbLightNavSuccCI & \lbLightNavPed{} & \lbLightNavSpace{} \\
+InternVLA-N1 (System~2) & \lbInternSysSucc{} \scriptsize\lbInternSysSuccCI & \lbInternSysPed{} & \lbInternSysSpace{} \\
+InternVLA-N1 (dual) & \lbInternDualSucc{} \scriptsize\lbInternDualSuccCI & \lbInternDualPed{} & \lbInternDualSpace{} \\
+EgoActor-8B & \lbEgoActorSucc{} \scriptsize\lbEgoActorSuccCI & \lbEgoActorPed{} & \lbEgoActorSpace{} \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{General \& embodied VLMs (VLMnav $\to$ \PAI)}} \\
+Qwen3.5-27B (named) & \lbQwenMidNamedSucc{} \scriptsize\lbQwenMidNamedSuccCI & \lbQwenMidNamedPed{} & \lbQwenMidNamedSpace{} \\
+Qwen3.5-27B (VLMnav) & \lbQwenMidVlmnavSucc{} \scriptsize\lbQwenMidVlmnavSuccCI & \lbQwenMidVlmnavPed{} & \lbQwenMidVlmnavSpace{} \\
+Qwen3.5-27B (\PAI) & \lbQwenMidPaiSucc{} \scriptsize\lbQwenMidPaiSuccCI & \lbQwenMidPaiPed{} & \lbQwenMidPaiSpace{} \\
+Gemma~4 31B (VLMnav) & \lbGemmaVlmnavSucc{} \scriptsize\lbGemmaVlmnavSuccCI & \lbGemmaVlmnavPed{} & \lbGemmaVlmnavSpace{} \\
+Gemma~4 31B (\PAI) & \lbGemmaPaiSucc{} \scriptsize\lbGemmaPaiSuccCI & \lbGemmaPaiPed{} & \lbGemmaPaiSpace{} \\
+Qwen3.5-9B (\PAI) & \lbQwenNinePaiSucc{} \scriptsize\lbQwenNinePaiSuccCI & \lbQwenNinePaiPed{} & \lbQwenNinePaiSpace{} \\
+Embodied-R1.5-8B (\PAI) & \lbEmbodiedPaiSucc{} \scriptsize\lbEmbodiedPaiSuccCI & \lbEmbodiedPaiPed{} & \lbEmbodiedPaiSpace{} \\
+UnifoLM-ER-1-4B (\PAI) & \lbUnifolmPaiSucc{} \scriptsize\lbUnifolmPaiSuccCI & \lbUnifolmPaiPed{} & \lbUnifolmPaiSpace{} \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Reference controllers}} \\
+Blind goal seeker & \lbSeekerSucc{} \scriptsize\lbSeekerSuccCI & \lbSeekerPed{} & \lbSeekerSpace{} \\
+Fixed rule (\PAI) & \lbRulePaiSucc{} \scriptsize\lbRulePaiSuccCI & \lbRulePaiPed{} & \lbRulePaiSpace{} \\
+DWA planner (\PAI{} inputs) & \lbDwaSucc{} \scriptsize\lbDwaSuccCI & \lbDwaPed{} & \lbDwaSpace{} \\
+ORCA (\PAI{} inputs) & \lbOrcaSucc{} \scriptsize\lbOrcaSuccCI & \lbOrcaPed{} & \lbOrcaSpace{} \\
+Route-ORCA (\PAI{} + map) & \roSucc{} \scriptsize\roSuccCI & \roPed{} & 13\% \\
+RL policy (LiDAR) & \lbLidarSucc{} \scriptsize\lbLidarSuccCI & \lbLidarPed{} & \lbLidarSpace{} \\
+RL policy (depth) & \lbDepthSucc{} \scriptsize\lbDepthSuccCI & \lbDepthPed{} & \lbDepthSpace{} \\
+RL policy (privileged) & \lbTeacherSucc{} \scriptsize\lbTeacherSuccCI & \lbTeacherPed{} & \lbTeacherSpace{} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Specialized navigation models fail even without crowds.}
+Across all five specialized navigation and VLA configurations, goal-track success ranges from \lbCityWalkerSucc{} (CityWalker, LightNav-0) to \lbEgoActorSucc{} (EgoActor-8B), falling below a perception-free blind goal seeker (\lbSeekerSucc{}); \lbNavBelowSeeker{} of \lbNavCount{} configurations are significantly worse after Holm adjustment (EgoActor-8B: \lbEgoActorVsSeeker{} percentage points [pp], \lbEgoActorVsSeekerPHolm{}). Crucially, pedestrians are not the root cause. When all pedestrians are removed from the same tiles (hollow squares in Fig.~\ref{fig:leaderboard}), the blind goal seeker climbs to \sanitySeekerSucc{}, whereas the four tested navigation models remain between 7\% and 22\% (all $p_{\text{Holm}} < 0.001$; supplement), failing primarily via static structure collisions, roadway intrusions, and time-outs. Raising the camera to human eye height ($1.6$\,m) leaves CityWalker unchanged (\cameraEyeWithSuccDiff{} pp, \cameraEyeWithSuccP{}), ruling out camera mounting elevation as a simple explanation. Together, these results indicate brittle zero-shot transfer of specialized navigation policies to tight urban geometry and humanoid velocity control.
+
+\paragraph{Predictive affordances unlock general VLMs, exposing action-prior sensitivities.}
+With raw named actions, general VLMs struggle with metric clearance (e.g., \lbQwenMidNamedSucc{} for Qwen3.5-27B and \lbGemmaNamedSucc{} for Gemma~4 31B). Grounding actions in static depth arrows (VLMnav) improves traversal (\lbQwenMidVlmnavSucc{} and \lbGemmaVlmnavSucc{}) but leaves pedestrian contact rates high (\lbQwenMidVlmnavPed{} and \lbGemmaVlmnavPed{}). Replacing static arrows with \PAI{} significantly raises pooled four-cell success for \numModelsLifted{} of the \numModelsWithInterface{} models with a VLMnav adapter (scene-level permutation tests, Holm-adjusted), lifting Gemma~4 31B to \lbGemmaPaiSucc{} and halving its pedestrian contacts to \lbGemmaPaiPed{}. The sole exception, Hy-Embodied-VLM-1.0 (\numLiftHyEmbodied{} pp), illustrates how strongly visual action prompts interact with model priors: it selects a recovery step on \choiceStepHyEmbodied{} of decisions, stalling progress; disabling recovery steps (post hoc) immediately flips its gain to \numLiftHyEmbodiedNoSteps{} \numLiftHyEmbodiedNoStepsCI{} pp.
+
+\paragraph{A persistent gap in success and personal space.}
+Despite large gains from \PAI, no foundation model exceeds any planning or RL reference on identical goal-track inputs. Seven of ten \PAI-guided models trail DWA (\lbDwaSucc{}) significantly, nine of ten trail ORCA (\lbOrcaSucc{}), and all ten trail the privileged RL policy (\lbTeacherSucc{}; even the top model, Gemma~4 31B, lags by \lbGemmaPaiVsTeacher{} pp, \lbGemmaPaiVsTeacherPHolm{}). The gap widens sharply when requiring social personal space ($\ge 0.5$\,m body-to-body clearance): the privileged RL policy and its LiDAR/depth students maintain comfortable clearance in \lbTeacherSpace{}, \lbLidarSpace{}, and \lbDepthSpace{} of episodes, whereas all ten \PAI-guided models remain at $\le 16\%$ ($p_{\text{Holm}} < 0.001$ vs.\ privileged RL), matching classical planners (10\% to 13\%). This reflects an inherent trade-off in \PAI's $g = 0.6$\,m center-to-center filter, which guarantees collision-free passes down to $\approx 0.1$\,m body clearance rather than actively maximizing social buffers as shaped in the RL reward.
+
+\subsection{Diagnosing Failure: Perception Without Anticipation}
+\label{sec:fail}
+
+High pedestrian-contact rates do not by themselves identify \emph{why} VLMs collide with people: a model might fail to detect pedestrians in rendered frames, fail to infer their heading, or perceive them accurately yet fail to project their motion forward when choosing an action. To separate these hypotheses, we combine closed-loop contact attribution with offline visual perception probes, explicit state-text injection, and an offline chain-of-thought reasoning probe on Qwen3.5-27B and Gemma~4 31B (Table~\ref{tab:probes}).
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Causal diagnosis of VLM pedestrian collisions.} Results for Qwen3.5-27B and Gemma~4 31B. Balanced accuracy chance levels are 33\% (side: left/ahead/right) and 25\% (walking direction: toward/away/across/standing). State injection appends ground-truth positions and velocities of visible pedestrians to the VLMnav prompt (goal track, 192 paired episodes). Reasoning probe tests 433 mixed-conflict VLMnav decisions.}
+\label{tab:probes}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Diagnostic Probe & Qwen3.5-27B & Gemma~4 31B \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{Offline visual perception probe ($n = 843$ occupied, $655$ empty views)}} \\
+Nearest-person side (bal.\ acc.) & \perceiveSideBalQwen{} \scriptsize\perceiveSideBalQwenCI & \perceiveSideBalGemma{} \scriptsize\perceiveSideBalGemmaCI \\
+Walking direction (bal.\ acc.) & \perceiveMotionBalQwen{} \scriptsize\perceiveMotionBalQwenCI & \perceiveMotionBalGemma{} \scriptsize\perceiveMotionBalGemmaCI \\
+Pre-contact side (bal.\ acc., $n = 67$) & \perceivePreSideBalQwen{} \scriptsize\perceivePreSideBalQwenCI & \perceivePreSideBalGemma{} \scriptsize\perceivePreSideBalGemmaCI \\
+Pre-contact direction (bal.\ acc.) & \perceivePreMotionBalQwen{} \scriptsize\perceivePreMotionBalQwenCI & \perceivePreMotionBalGemma{} \scriptsize\perceivePreMotionBalGemmaCI \\
+False positive on empty view ($<5$\,m) & \perceiveFalseQwen{} \scriptsize\perceiveFalseQwenCI & \perceiveFalseGemma{} \scriptsize\perceiveFalseGemmaCI \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{Online state-text injection (VLMnav + visible positions \& velocities)}} \\
+$\Delta$ Success (pp) & \peopleTextQwenPooled{} \scriptsize\peopleTextQwenPooledCI & \peopleTextGemmaPooled{} \scriptsize\peopleTextGemmaPooledCI \\
+$\Delta$ Pedestrian contact (pp) & \peopleTextQwenPed{} \scriptsize\peopleTextQwenPedCI & \peopleTextGemmaPed{} \scriptsize\peopleTextGemmaPedCI \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{Offline reasoning-mode probe ($n = 433$ mixed-conflict decisions)}} \\
+Conflicting arrow, no reasoning & \thinkConflictNothink{} \scriptsize\thinkConflictNothinkCI & $-$ \\
+Conflicting arrow, with reasoning & \thinkConflictThink{} \scriptsize\thinkConflictThinkCI & $-$ \\
+Random drawn arrow (reference) & \thinkConflictRandom{} & $-$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Contacts are active collisions in plain sight.}
+Under native interfaces, static structure collision is the top failure mode for \numNativeStructTop{} of \numNative{} controllers. Once VLMnav's depth arrows remove most static collisions, pedestrian contact becomes the dominant failure for \numVLMnavPedTop{} of \numVLMnavModels{} VLMs. Contact attribution on a contact-logged replicate of Qwen3.5-27B (\numContactsBest{} contacts) shows that these are predominantly robot-initiated collisions: the robot closed the gap faster than the pedestrian in \numRobotClosedBest{} \numRobotClosedBestCI{} of collisions, and the pedestrian was already inside the camera's $90^\circ$ field of view at the last decision in \numInViewBest{} \numInViewBestCI{} of cases.
+
+\paragraph{VLMs perceive pedestrians but do not anticipate them.}
+Because presence in view alone occurs before \numInViewStraight{} of collisions even for a blind straight-walking baseline, we queried both VLMs offline on \perceiveWhereN{} logged VLMnav frames (Table~\ref{tab:probes}). When a pedestrian is within 5\,m, both models localize their side well above the 33\% chance baseline (\perceiveSideBalQwen{} and \perceiveSideBalGemma{} balanced accuracy) and classify walking direction well above 25\% chance (\perceiveMotionBalQwen{} and \perceiveMotionBalGemma{}). Immediately prior to actual collisions, side localization is even stronger (\perceivePreSideBalQwen{} and \perceivePreSideBalGemma{}). Both models exhibit substantial false-positive rates on empty views (\perceiveFalseQwen{} and \perceiveFalseGemma{}), confirming that binary presence queries are unreliable without spatial localization checks.
+
+Yet perceptual competence fails to translate into collision-avoiding decisions. Supplying ground-truth positions and velocities of visible pedestrians directly in the VLMnav text prompt leaves Qwen3.5-27B unaffected (\peopleTextQwenPed{} pp contact) and reduces Gemma~4's pedestrian contacts (\peopleTextGemmaPed{} pp) without raising net success, as avoided collisions shift into other failures. Enabling Qwen3.5-27B's explicit reasoning mode across \thinkDecisions{} decisions offering both a forecast-conflicting arrow and a clear arrow changes nothing: it chooses a conflicting trajectory \thinkConflictThink{} of the time with reasoning versus \thinkConflictNothink{} without ($p = \thinkP$), statistically indistinguishable from picking an offered arrow uniformly at random (\thinkConflictRandom{}). Together, these probes pinpoint a specific cognitive bottleneck: general VLMs parse static pedestrian layout reasonably well, but cannot reliably roll out 2\,s spatiotemporal intersections to filter candidate actions.
+
+\subsection{Factorial Decomposition of \PAI}
+\label{sec:factorial}
+
+Because \PAI{} bundles six design choices (Sec.~\ref{sec:interface}), naive one-at-a-time ablations risk confounding main effects with the operating baseline. We therefore decompose \PAI{} using a resolution-IV $2^{6-2}$ fractional factorial design~\cite{box2005statistics} across all 16 configurations on both Qwen3.5-27B and Gemma~4 31B (\numFactorialEpisodes{} goal-track episodes; generators in the supplement). Within-episode contrasts averaged across both models match our pre-specified logistic random-intercept mixed model within \factGlmmMaxDiff{} pp across all 30 factor-outcome pairs (Fig.~\ref{fig:factorial}).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/factorial.pdf}
+\caption{\textbf{Main effects of \PAI{} components across episode outcomes.} Within-episode contrasts (percentage points) and 95\% $t$-intervals over \numFactorialClusters{} goal-track episodes, pooled across Qwen3.5-27B and Gemma~4 31B (\numFactorialEpisodes{} runs total). Filled circles denote Holm-adjusted $p < 0.05$ across the six components; gray diamonds and triangles show individual model estimates for Qwen3.5-27B and Gemma~4 31B, respectively.}
+\label{fig:factorial}
+\end{figure*}
+
+\paragraph{Anticipation drives success; verbal prompting does not.}
+Figure~\ref{fig:factorial} reveals a clean division of labor across components. Motion \emph{anticipation} yields the largest estimated main effect on goal-track success (\factAnticipationSucc{} \factAnticipationSuccCI{} pp) and alone accounts for halving pedestrian collisions (from \factAnticipationPedOff{} without it to \factAnticipationPedOn{} with it), though its success margin over the roadway map and clearance is not significant after Holm correction. \emph{Clearance} ($+4.8$ pp) and the \emph{roadway map} ($+5.0$ pp) act surgically on their target failure modes, cutting structure contacts from \factClearanceStructOff{} to \factClearanceStructOn{} and roadway intrusions from \factMapRoadOff{} to \factMapRoadOn{}. Halving the decision period to 0.5\,s adds \factRateSucc{} pp, whereas the detailed avoidance-strategy \emph{prompt} yields no gain (\factPromptSucc{} \factPromptSuccCI{} pp). This null effect of prompting reinforces Sec.~\ref{sec:fail}: instructing a VLM how to anticipate crowds in natural language fails where geometric action-space filtering succeeds. On the language track, where no metric goal vector separates the sidewalk from traffic, roadway map constraints rise to rival anticipation (\factLangMapSucc{} vs.\ \factLangAnticipationSucc{} pp; supplement).
+
+\paragraph{Velocity forecasting is essential beyond 360$^\circ$ awareness.}
+Because the anticipation factor includes 360$^\circ$ pedestrian tracking alongside constant-velocity prediction, we isolate motion forecasting by zeroing all tracked pedestrian velocities while preserving full 360$^\circ$ position awareness (Table~\ref{tab:static}). Removing velocity prediction substantially increases pedestrian collisions for Gemma~4 (\anticipStaticGemmaPed{} pp) and the fixed rule (\anticipStaticRulePed{} pp), degrading success by \anticipStaticGemmaSucc{} and \anticipStaticRuleSucc{} pp respectively (with a smaller, non-significant shift for Qwen3.5-27B). Knowing \emph{where} pedestrians are is thus insufficient; projecting \emph{where they are going} drives the collision reduction.
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Velocity-forecast ablation on the goal track.} Paired deltas over 192 episodes when setting all tracked pedestrian velocities to zero, retaining 360$^\circ$ position awareness while removing motion forecasting (static-track minus full \PAI{}, pp, 95\% bootstrap intervals).}
+\label{tab:static}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Controller & Full Succ.\ (\%) & $\Delta$ Success (pp) & $\Delta$ Ped.\ (pp) \\
+\midrule
+Qwen3.5-27B (\PAI) & 54 & \anticipStaticQwenSucc{} \scriptsize\anticipStaticQwenSuccCI & \anticipStaticQwenPed{} \scriptsize\anticipStaticQwenPedCI \\
+Gemma~4 31B (\PAI) & 60 & \anticipStaticGemmaSucc{} \scriptsize\anticipStaticGemmaSuccCI & \anticipStaticGemmaPed{} \scriptsize\anticipStaticGemmaPedCI \\
+Fixed rule (\PAI) & 53 & \anticipStaticRuleSucc{} \scriptsize\anticipStaticRuleSuccCI & \anticipStaticRulePed{} \scriptsize\anticipStaticRulePedCI \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Classical Planners, Route Planning, and Learned Policies}
+\label{sec:rule}
+
+A central question for interface-augmented VLMs is what the foundation model contributes beyond the geometric interface itself, and how that combination compares against classical planning and in-distribution RL under both nominal and shifted conditions. Table~\ref{tab:refs} consolidates these paired comparisons across standard crowds, onboard camera tracking (Sec.~\ref{sec:perception}), and out-of-distribution crowd density.
+
+\begin{table*}[t]
+\centering
+\caption{\textbf{Comparison against classical planners and RL policies across tracking and crowd-density regimes.} Goal-track outcomes over 192 paired episodes (seeds 1 to 3; 95\% Wilson intervals for rates, 95\% bootstrap intervals for paired deltas). \emph{Onboard Camera Tracker} replaces ideal 360$^\circ$ tracks with monocular Faster R-CNN + depth tracking (Sec.~\ref{sec:perception}). \emph{Doubled Crowd} doubles pedestrian budgets up to 20 agents per tile, exceeding the sidewalk RL training range. $^\dagger$Paired against each model's same-server ideal-track run (54\% for Qwen3.5-27B, 60\% for Gemma~4 31B). $^\ddagger$Sensor-distilled RL policies operate directly on raw LiDAR/depth without pedestrian tracking.}
+\label{tab:refs}
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}l cc cc cc@{}}
+\toprule
+ & \multicolumn{2}{c}{Standard Crowd (Ideal Tracks)} & \multicolumn{2}{c}{Onboard Camera Tracker} & \multicolumn{2}{c}{Doubled Crowd (OOD)} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-7}
+Controller & Success (\%) & Ped.\ (\%) & Success (\%) & $\Delta$ vs.\ Ideal (pp) & Success (\%) & $\Delta$ vs.\ Std.\ (pp) \\
+\midrule
+Qwen3.5-27B + \PAI & \lbQwenMidPaiSucc{} \scriptsize\lbQwenMidPaiSuccCI & \lbQwenMidPaiPed{} & 52\% \scriptsize[45, 59]$^\dagger$ & \percCameraQwenSuccPooled{} \scriptsize\percCameraQwenSuccPooledCI & \crowdQwenSucc{} & \crowdQwenSuccDiff{} \scriptsize\crowdQwenSuccDiffCI \\
+Gemma~4 31B + \PAI & \lbGemmaPaiSucc{} \scriptsize\lbGemmaPaiSuccCI & \lbGemmaPaiPed{} & 54\% \scriptsize[47, 61]$^\dagger$ & \percCameraGemmaSuccPooled{} \scriptsize\percCameraGemmaSuccPooledCI & \crowdGemmaSucc{} & \crowdGemmaSuccDiff{} \scriptsize\crowdGemmaSuccDiffCI \\
+Fixed rule + \PAI & \lbRulePaiSucc{} \scriptsize\lbRulePaiSuccCI & \lbRulePaiPed{} & 47\% \scriptsize[40, 54] & \percCameraRuleSucc{} \scriptsize\percCameraRuleSuccCI & $-$ & $-$ \\
+\midrule
+DWA planner & \lbDwaSucc{} \scriptsize\lbDwaSuccCI & \lbDwaPed{} & \camRefDwaSucc{} \scriptsize\camRefDwaSuccCI & \camRefDwaSuccDiff{} \scriptsize\camRefDwaSuccDiffCI & \crowdDwaSucc{} & \crowdDwaSuccDiff{} \scriptsize\crowdDwaSuccDiffCI \\
+ORCA & \lbOrcaSucc{} \scriptsize\lbOrcaSuccCI & \lbOrcaPed{} & \camRefOrcaSucc{} \scriptsize\camRefOrcaSuccCI & \camRefOrcaSuccDiff{} \scriptsize\camRefOrcaSuccDiffCI & \crowdOrcaSucc{} & \crowdOrcaSuccDiff{} \scriptsize\crowdOrcaSuccDiffCI \\
+Route-ORCA (w/ map) & \roSucc{} \scriptsize\roSuccCI & \roPed{} & $-$ & $-$ & $-$ & $-$ \\
+\midrule
+RL policy (LiDAR) & \lbLidarSucc{} \scriptsize\lbLidarSuccCI & \lbLidarPed{} & \lbLidarSucc{} {\scriptsize\lbLidarSuccCI}$^\ddagger$ & $-$ & \crowdLidarSucc{} & \crowdLidarSuccDiff{} \scriptsize\crowdLidarSuccDiffCI \\
+RL policy (depth) & \lbDepthSucc{} \scriptsize\lbDepthSuccCI & \lbDepthPed{} & \lbDepthSucc{} {\scriptsize\lbDepthSuccCI}$^\ddagger$ & $-$ & \crowdDepthSucc{} & \crowdDepthSuccDiff{} \scriptsize\crowdDepthSuccDiffCI \\
+RL policy (privileged) & \lbTeacherSucc{} \scriptsize\lbTeacherSuccCI & \lbTeacherPed{} & $-$ & $-$ & \crowdTeacherSucc{} & \crowdTeacherSuccDiff{} \scriptsize\crowdTeacherSuccDiffCI \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\paragraph{What VLMs contribute beyond the fixed heuristic.}
+Across all four cells on test seeds 1 to 6 (\rulePooledQwenN{} paired episodes each), Qwen3.5-27B and Gemma~4 31B with \PAI{} outperform the image-blind fixed rule in overall success by \rulePooledQwen{} \rulePooledQwenCI{} and \rulePooledGemma{} \rulePooledGemmaCI{} pp, choosing different detours around static bottlenecks rather than greedily hugging the goal bearing. Yet two one-sided equivalence tests~\cite{lakens2017equivalence} confirm that their pedestrian contact rates are statistically equivalent to the fixed rule's within the pre-specified $\pm 10$ pp margin (90\% CIs \ruleTostPedQwenCI{} and \ruleTostPedGemmaCI{}). In short, behind \PAI{}, the VLMs improve geometric route selection, while essentially all pedestrian collision avoidance is supplied by the interface. Compared against the DWA planner across all four cells, both models trail in overall success (\dwaVsQwen{} and \dwaVsGemma{} pp on seeds 1 to 3; replicated in direction on seeds 4 to 6), while spending modestly less time within 0.5\,m of pedestrians (\dwaShareVsQwen{} and \dwaShareVsGemma{} pp).
+
+\paragraph{Global mapping widens the planning gap, yet non-yielding pedestrians remain open.}
+Both DWA and ORCA are purely reactive: when a barrier blocks the straight line to the goal, they stall. ORCA times out on \roOrcaTimeout{} of goal-track episodes and solves \roOrcaConstruction{} construction-zone chicanes. To establish a stronger classical upper bound using the exact same inputs, we evaluate \emph{Route-ORCA}, which accumulates LiDAR returns and roadway boundaries into a 0.1\,m odometry-frame occupancy grid and updates ORCA's preferred velocity along the shortest grid path every 0.3\,s (variant selected on development seeds under a pre-specified plan).
+
+Route-ORCA reaches \roSucc{} \roSuccCI{} goal-track success, exceeding ORCA by \roVsOrca{} pp (\roVsOrcaPHolm{}), DWA by \roVsDwa{} pp (\roVsDwaPHolm{}), and the privileged RL policy by \roVsTeacher{} pp (\roVsTeacherPHolm{}). This advantage replicates on seeds 4 to 6 (\roRepSucc{} vs.\ ORCA's \roRepOrcaSucc{}, \roRepVsOrcaP{}). Time-outs drop to \roTimeout{}, and Route-ORCA solves \roConstruction{} construction zones and \roDoorway{} doorways (vs.\ \roOrcaDoorway{} for ORCA). Strikingly, however, solving global geometry does \emph{not} reduce pedestrian collisions: Route-ORCA incurs \roPed{} contacts versus ORCA's \roOrcaPed{} (\roPedVsOrca{} pp, \roPedVsOrcaP{}; \roRepPedVsOrca{} pp, \roRepPedVsOrcaP{} on seeds 4 to 6), predominantly from inattentive pedestrians walking into the robot after it slows down. Global mapping thus widens the raw performance gap over foundation models (\lbGemmaPaiSucc{}), while revealing that active evasion of non-yielding humans remains unsolved even for classical planning.
+
+\paragraph{In-distribution RL policies degrade sharply under out-of-distribution crowds.}
+Under nominal benchmark crowds, sensor-distilled RL policies operating solely on onboard LiDAR (\studentLidarSucc{}) or depth (\studentDepthSucc{}) match the privileged teacher (\teacherGoalSucc{}) without significant loss (\studentGapLidarPHolm{}, \studentGapDepthPHolm{}). When every tile's pedestrian budget is doubled beyond the sidewalk training distribution (up to 20 agents per tile; Table~\ref{tab:refs}, right), performance reverses: privileged RL drops by \crowdTeacherSuccDiff{} pp (to \crowdTeacherSucc{}), depth RL by \crowdDepthSuccDiff{} pp, and LiDAR RL by \crowdLidarSuccDiff{} pp. Because \PAI-guided VLMs experience smaller declines (\crowdQwenSuccDiff{} and \crowdGemmaSuccDiff{} pp), all statistically significant advantages of RL policies over either VLM vanish under dense crowds (all six Holm-adjusted pairs $p_{\text{Holm}} = 1.00$).
+
+\subsection{Sensitivity to Onboard Perception}
+\label{sec:perception}
+
+Ideal 360$^\circ$ tracks represent an optimistic sensing bound that benefits any forecast-based controller. To evaluate realistic perception, we replace ideal tracks with our onboard monocular camera tracker (Faster R-CNN + depth lifting), which observes only the $90^\circ$ forward frustum and achieves \trackRecall{} recall at \trackPrecision{} precision within 8\,m and $\pm 40^\circ$ (Table~\ref{tab:refs}, middle).
+
+Even under noisy, field-of-view-limited monocular tracking, \PAI{} retains most of its gain over static VLMnav, lifting Qwen3.5-27B and Gemma~4 31B by \percLiftCameraQwen{} \percLiftCameraQwenCI{} and \percLiftCameraGemma{} \percLiftCameraGemmaCI{} pp (vs.\ \percLiftIdealQwen{} and \percLiftIdealGemma{} pp with ideal tracks). Remarkably, degraded tracking hurts classical reactive planners far more severely: ORCA plunges \camRefOrcaSuccDiff{} pp (to \camRefOrcaSucc{}) and DWA drops \camRefDwaSuccDiff{} pp (to \camRefDwaSucc{}), as both walk into missed or late-tracked pedestrians. Consequently, when all controllers share the onboard camera tracker, neither VLM differs significantly from either planner (all four Holm-adjusted pairs $p_{\text{Holm}} = 1.00$; replicated on seeds 4 to 6). By contrast, end-to-end RL students distilled for raw onboard LiDAR or depth require no explicit tracking pipeline and outperform both camera-tracked VLMs by 12 to 16 pp (exploratory on seeds 1 to 3; confirmed across all four pairs in a pre-specified replication on seeds 4 to 6, $p_{\text{Holm}} \le 0.03$; supplement). Classical planners' advantage thus hinges on accurate panoramic tracking, whereas sensor-trained RL excels under partial perception so long as crowd density remains in distribution.
+
+\subsection{Closed-Loop Visual Realism}
+\label{sec:realism}
+
+A persistent critique of simulation benchmarks is that synthetic textures and lighting may penalize foundation models pretrained on real-world street imagery, particularly CityWalker, which was trained on real walking videos. To test this directly without breaking closed-loop physics, we stream Cosmos3-Nano-Sim-Transfer~\cite{nvidia2026cosmos3} inside the control loop: one causal session per robot receives rendered edge-control frames at 10\,Hz, generates four-frame latent chunks from its rolling history (reproducing full-clip generation bit-for-bit, max pixel difference \streamExactMaxAbs{}), and feeds the photorealistic transfer to the model on a synchronized 0.4\,s decision clock (Fig.~\ref{fig:realism}; edge control selected offline for superior pedestrian-facing fidelity, supplement). Figure~\ref{fig:realism-arms} plots paired transfer-minus-render shifts across all ten evaluation arms, and Table~\ref{tab:realism} summarizes absolute rates and key failure shifts.
+
+\begin{figure}[t]
+\centering
+\IfFileExists{figures/realism_cl.pdf}{\includegraphics[width=\linewidth]{figures/realism_cl.pdf}}{\fbox{\parbox{0.95\linewidth}{\centering\vspace{1.2cm}(figure from the first transfer runs)\vspace{1.2cm}}}}
+\caption{\textbf{Closed-loop visual realism.} Head-camera render (left) and streamed causal video transfer received by the policy at the same decision step (right; \PAI{} arrows overlaid afterwards). The transfer preserves 3D layout, obstacles, and pedestrian poses while synthesizing realistic materials, clothing, and illumination.}
+\label{fig:realism}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/realism_arms.pdf}
+\caption{\textbf{Effect of photorealistic video transfer across all realism arms.} Transfer-minus-render shifts on 192 paired goal-track episodes with 95\% bootstrap intervals. Filled markers denote pre-specified comparisons; open markers denote exploratory arms. Shaded region marks the pre-specified $\pm 10$ pp equivalence margin for \PAI{} with ideal tracks.}
+\label{fig:realism-arms}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Closed-loop realism track summary.} Goal-track outcomes on rendered (R) vs.\ streamed photorealistic video (T) across identical 192-episode pairs at the 0.4\,s clock. $\Delta$ Road reports roadway-entry shift (T minus R, pp). Full per-setup breakdown in the supplement.}
+\label{tab:realism}
+\footnotesize
+\setlength{\tabcolsep}{3.0pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Arm & Succ.\ R$\to$T (\%) & $\Delta$ Succ.\ & $\Delta$ Ped.\ & $\Delta$ Road \\
+\midrule
+Qwen3.5-27B (\PAI) & 61.5 $\to$ 58.3 & \realismQwenSuccessDiff{} & \realismQwenPedestrianDiff{} & \realismQwenRoadwayDiff{} \\
+Gemma~4 31B (\PAI) & 61.5 $\to$ 58.9 & \realismGemmaSuccessDiff{} & \realismGemmaPedestrianDiff{} & \realismGemmaRoadwayDiff{} \\
+Qwen3.5-27B (\PAI, cam.) & 54.2 $\to$ 51.0 & \realismQwenCamSuccessDiff{} & \realismQwenCamPedestrianDiff{} & 0.0 \\
+Gemma~4 (\PAI, cam.) & 62.0 $\to$ 55.7 & \realismGemmaCamSuccessDiff{} & \realismGemmaCamPedestrianDiff{} & $-$0.5 \\
+\midrule
+CityWalker & 5.2 $\to$ 4.7 & \realismCityWalkerSuccessDiff{} & \realismCityWalkerPedestrianDiff{} & \realismCityWalkerRoadwayDiff{} \\
+EgoActor-8B & 15.6 $\to$ 8.3 & \realismEgoActorSuccessDiff{} & \realismEgoActorPedestrianDiff{} & \realismEgoActorRoadwayDiff{} \\
+LightNav-0 & 6.2 $\to$ 6.8 & \realismLightNavSuccessDiff{} & \realismLightNavPedestrianDiff{} & \realismLightNavRoadwayDiff{} \\
+InternVLA-N1 (Sys.\ 2) & 9.9 $\to$ 7.8 & \realismInternSysSuccessDiff{} & \realismInternSysPedestrianDiff{} & \realismInternSysRoadwayDiff{} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{\PAI-guided VLMs are insensitive to visual transfer.}
+With \PAI{} and ideal tracks, Qwen3.5-27B and Gemma~4 31B exhibit negligible, non-significant success shifts under photorealistic video (\realismQwenSuccessDiff{} and \realismGemmaSuccessDiff{} pp, both \realismQwenSuccessPHolm{}) and virtually unchanged pedestrian contact rates. Both models satisfy pre-specified two one-sided equivalence tests at the $\pm 10$ pp margin (90\% CIs \realismQwenSuccessDiffCINinety{} and \realismGemmaSuccessDiffCINinety{}), matching the scale of their advantage over the image-blind rule, though neither satisfies a stricter post hoc $\pm 5$ pp margin. When the onboard Faster R-CNN tracker also operates directly on transferred pixels (retaining simulator depth), detection recall dips slightly (from 87\% and 88\% to 84\%) while false-positive tracks more than double (from 6\% to 14\% and 15\%) as the video generator hallucinates silhouettes inside glazed shopfronts; even so, pedestrian contact shifts remain statistically non-significant (\realismQwenCamPedestrianPHolm{}, \realismGemmaCamPedestrianPHolm{}).
+
+\paragraph{Photorealism does not rescue navigation models and confirms non-inert transfer.}
+If synthetic appearance were responsible for the low performance of specialized navigation models, realistic street video should lift their success. Instead, CityWalker remains flat at \realismCityWalkerSuccessTransfer{} (vs.\ \realismCityWalkerSuccessRender{}, \realismCityWalkerSuccessPHolm{}), LightNav-0 and InternVLA-N1 stay below 8\%, and EgoActor-8B drops significantly from \realismEgoActorSuccessRender{} to \realismEgoActorSuccessTransfer{} (\realismEgoActorSuccessPHolm{}). Crucially, visual transfer measurably alters \emph{how} raw-image policies fail: roadway intrusions surge by \realismCityWalkerRoadwayDiff{} pp for CityWalker and \realismLightNavRoadwayDiff{} pp for LightNav-0 (while CityWalker's structure contacts fall \realismCityWalkerStructureDiff{} pp), indicating that realistic textures obscure high-contrast synthetic curb edges. This behavioral sensitivity confirms that the streaming transfer meaningfully alters visual cues, validating that the stability observed under \PAI{} reflects genuine visual invariance of forecast-grounded action selection rather than an inert translation.

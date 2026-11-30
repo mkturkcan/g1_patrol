@@ -1,0 +1,46 @@
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Urban and social navigation benchmarks.}
+Evaluation of robot navigation among pedestrians spans indoor human-robot co-habitation (Habitat~3.0~\cite{puig2024habitat3}), social navigation datasets and benchmarks (SocNavBench~\cite{biswas2022socnavbench}, SCAND~\cite{karnan2022scand}, evaluation guidelines~\cite{francis2023principles}), crowd simulators (SEAN~\cite{tsoi2020sean}, SocNavGym~\cite{kapoor2023socnavgym}, HuNavSim~\cite{perezhigueras2023hunavsim}, Arena-Rosnav~\cite{kastner2021arena}), and large-scale urban platforms (MetaUrban~\cite{wu2024metaurban}, URBAN-SIM~\cite{wu2025urbansim}, Wanderland~\cite{liu2026wanderland}). Recent efforts target human-aware instruction following (SocialNav~\cite{chen2026socialnav}, HA-VLN~2.0~\cite{dong2026havln}), humanoid embodiments (HumanoidVLN~\cite{pham2026humanoidvln}), and urban sidewalk delivery (SidewalkBench~\cite{liu2026sidewalkbench}).
+
+\paragraph{Comparison with sidewalk navigation benchmarks.}
+SidewalkBench~\cite{liu2026sidewalkbench} is the closest prior benchmark, evaluating nine visual navigation models across 100 procedural layouts and 11 Gaussian-splatting street reconstructions with routes exceeding 100\,m. Its results likewise highlight pedestrian interaction as a primary bottleneck (its top model achieves 13.6\% success in pedestrian-crossing scenarios), though its authors note that it quantifies failures without diagnosing their underlying causes and explore synthetic-data fine-tuning as a remedy. FlowPilot~\cite{he2026flowpilot} proposes a monocular sidewalk policy pretrained on delivery-fleet logs and refined via human interventions, validated in simulation and on physical hardware.
+
+\bench complements both efforts along four dimensions (Table~\ref{tab:compare}). First, beyond specialized navigation policies (sharing CityWalker and InternVLA-N1 with SidewalkBench, with consistent low success), \bench evaluates general VLMs, embodied reasoning models, and humanoid VLAs alongside classical planners and sensor-trained RL on identical episodes. Second, rather than stopping at failure counts, \bench combines contact attribution, offline perception and reasoning probes, and a factorial interface intervention to isolate motion anticipation as the critical missing capability and address it through a training-free interface. Third, pedestrians interact via a reactive social-force model with calibrated inattention rather than position-triggered scripts, while the robot uses a dynamic humanoid locomotion policy. Fourth, \bench evaluates visual domain sensitivity by streaming generative video inside the control loop. Conversely, SidewalkBench and FlowPilot provide longer routes, broader scene diversity, reconstructed real blocks, and physical robot trials that \bench does not include.
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Comparison with related sidewalk navigation work.} \bench complements SidewalkBench~\cite{liu2026sidewalkbench} and FlowPilot~\cite{he2026flowpilot} with cross-family evaluation, paired reference baselines, causal failure diagnosis, and closed-loop generative video transfer.}
+\label{tab:compare}
+\scriptsize
+\setlength{\tabcolsep}{2.0pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}>{\raggedright\arraybackslash}p{0.39\linewidth}ccc@{}}
+\toprule
+ & Sidewalk- & Flow- & \\
+Property & Bench & Pilot & \bench \\
+\midrule
+Contribution & Benchmark & Method & Benchmark \\
+Specialized nav.\ models & \checkmark & \checkmark & \checkmark \\
+General VLMs \& ER models & $-$ & $-$ & \checkmark \\
+Classical \& RL references & $-$ & $-$ & \checkmark \\
+Pedestrian model & Scripted & Unspecified & Social force \\
+Humanoid w/ learned gait & $-$ & $-$ & \checkmark \\
+Causal failure diagnosis & $-$ & $-$ & \checkmark \\
+Primary intervention & Fine-tuning & Intervention & Interface (\PAI) \\
+Visual realism & 3DGS scans & Real robot & Streamed video \\
+Paired tests \& CIs & $-$ & $-$ & \checkmark \\
+Routes $>100$\,m & \checkmark & \checkmark & $-$ \\
+Physical robot trials & Small-scale & \checkmark & $-$ \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\paragraph{Foundation models for navigation.}
+Zero-shot VLM navigation maps observations to discrete or visually marked actions~\cite{nasiriany2024pivot,goetting2024vlmnav,yang2023setofmark,liu2024moka}, grounds language in affordance values~\cite{ahn2022saycan,huang2023voxposer}, or guides topological and frontier exploration~\cite{shah2022lmnav,yokoyama2024vlfm,chiang2024mobilityvla}, though general VLMs remain weak at closed-loop low-level control~\cite{yang2025embodiedbench}. Specialized navigation foundation models learn policies from robot demonstrations (ViNT~\cite{shah2023vint}, NoMaD~\cite{sridhar2024nomad}), web-scale urban walking videos (CityWalker~\cite{liu2025citywalker}), or multimodal goals (OmniVLA~\cite{hirose2026omnivla}). Instruction-following VLAs, including NaVid~\cite{zhang2024navid}, NaVILA~\cite{cheng2025navila}, Uni-NaVid~\cite{zhang2025uninavid}, StreamVLN~\cite{wei2026streamvln}, InternVLA-N1~\cite{wei2025internvlan1}, NavFoM~\cite{zhang2025navfom}, and LightNav-0~\cite{wang2026lightnav}, predict waypoints or mid-level actions for locomotion controllers, while EgoActor~\cite{bai2026egoactor} specifically targets egocentric Unitree G1 control. Embodied reasoning models~\cite{hao2025mimoembodied,yuan2026embodiedr15,unitree2026unifolmer,wang2026hyembodied} fine-tune VLMs on spatial understanding and trajectory tasks. \bench evaluates representatives across all of these families within a single closed-loop protocol.
+
+\paragraph{Social navigation and predictive safety.}
+Crowd navigation couples short-horizon motion prediction with collision avoidance, spanning reciprocal velocity obstacles~\cite{vandenberg2011orca}, dynamic-window planning~\cite{fox1997dwa}, and crowd-aware RL~\cite{chen2017cadrl,chen2017sacadrl,chen2019crowdrobot,liu2023intention}, where ignoring interaction can induce freezing~\cite{trautman2010unfreezing}. Constant-velocity extrapolation remains a remarkably strong short-horizon pedestrian predictor~\cite{scholler2020cvm}, complemented by learned interactive forecasters~\cite{alahi2016sociallstm,gupta2018socialgan,salzmann2020trajectron} and formal safety filters~\cite{ames2019cbf,alshiekh2018shield}. Recent VLM-based social navigators score actions for social compliance~\cite{song2024vlmsocialnav}, parse group semantics~\cite{luo2024gson,sathyamoorthy2024convoi,narasimhan2025olivianav}, perform explicit social reasoning~\cite{payandeh2025sociallava}, or probe static social scene understanding~\cite{munje2025socialnavsub} (see~\cite{mavrogiannis2023core} for a survey). \PAI{} embeds short-horizon forecasting directly into a model-agnostic visual action space, allowing us to measure via controlled intervention how much of a model's collision avoidance stems from external anticipation.
+
+\paragraph{Generative visual realism.}
+Sim-to-real image and video translation has been widely studied for policy training and offline evaluation~\cite{james2019rcan,rao2020rlcyclegan,ho2021retinagan,yu2024lucidsim,nvidia2025cosmostransfer,nvidia2026cosmos3}, alongside closed-loop neural sensor simulators for autonomous driving~\cite{yang2023unisim,yang2025drivearena} and correlation studies linking simulated and physical performance~\cite{li2024simpler,zhang2026worldinworld}. \bench integrates a causal video-to-video transfer model directly inside the humanoid control loop, replacing rendered frames online while physics and scoring remain exact.

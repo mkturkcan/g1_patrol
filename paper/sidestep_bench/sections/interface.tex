@@ -1,0 +1,31 @@
+\section{Predictive Affordance Interface}
+\label{sec:interface}
+
+Visual action prompting methods such as VLMnav~\cite{goetting2024vlmnav} reformulate navigation as multiple-choice visual question answering: directions currently free in the depth image are rendered as numbered arrows onto the RGB frame, encoding instantaneous spatial affordances in Gibson's sense~\cite{gibson1979ecological}. In dynamic human crowds, however, instantaneous free space is insufficient: a corridor clear at decision time $t=0$ may be occupied a second later by an approaching or crossing pedestrian. Our \pai (\PAI) generalizes static visual prompting into a time-indexed affordance space constructed from robot-accessible sensor signals, exposing collision-checked trajectories to any downstream decision maker through visual overlays and structured text options (Fig.~\ref{fig:teaser}).
+
+\paragraph{Action space and execution.}
+At each decision period $T$, the controller selects among nine forward bearings $\theta_k \in \{-40^\circ, -30^\circ, \dots, 40^\circ\}$ relative to the robot's heading, three short recovery steps (sidestepping left or right at $0.15$\,m/s, or stepping backward at $0.4$\,m/s), or stopping in place. Selecting bearing $\theta_k$ commands the locomotion policy for duration $T$ to turn toward $\theta_k$ at up to $1$\,rad/s while advancing at speed $v_k = \min\!\big(v_{\max},\, (d_k - \delta)/T\big)$, braking smoothly short of clearance $d_k$ ($v_{\max} = 0.8$\,m/s, safety margin $\delta = 0.3$\,m).
+
+\paragraph{Static and predictive clearance.}
+The effective clear distance along bearing $\theta_k$ is computed as the minimum across four geometric and dynamic constraints:
+\begin{equation}
+d_k = \min\big(d_k^{\text{depth}},\, d_k^{\text{lidar}},\, d_k^{\text{map}},\, d_k^{\text{ped}}\big),
+\label{eq:clear}
+\end{equation}
+where each term measures distance along $\theta_k$ to the first conflict inside a corridor of half-width $w$. Specifically, $d_k^{\text{depth}}$ checks head-camera depth points between $0.2$ and $1.9$\,m above ground; $d_k^{\text{lidar}}$ checks nearest static returns across 72 horizontal LiDAR sectors to cover obstacles beside and below the camera frustum; and $d_k^{\text{map}}$ measures distance to roadway boundaries outside crosswalks using map localization.
+
+To incorporate motion anticipation into $d_k^{\text{ped}}$, let $d_k^{\text{static}} = \min(d_k^{\text{depth}}, d_k^{\text{lidar}}, d_k^{\text{map}})$ denote static clearance and $\tilde{v}_k = \min\!\big(v_{\max}, (d_k^{\text{static}} - \delta)/T\big)$ the corresponding nominal walking speed along unit vector $e_k$ of bearing $\theta_k$. Given tracked pedestrians with robot-frame positions $p_j$ and velocities $u_j$, we roll out straight-line constant-velocity motion over horizon $H$ on a $0.1$\,s grid and compute the earliest time to conflict:
+\begin{equation}
+t^\ast_k = \min\,\Big\{t \leq H : \min_j \lVert \tilde{v}_k t\,e_k - p_j - u_j t \rVert < g\Big\},
+\label{eq:anticipate}
+\end{equation}
+setting $d_k^{\text{ped}} = \max(\tilde{v}_k t^\ast_k - 0.2,\, 0)$ (or $\infty$ if no conflict occurs), where $g$ is the minimum center-to-center separation (Fig.~\ref{fig:teaser}, middle row). The robot then executes the final speed allowed by $d_k$ (turning into $\theta_k$ within $0.7$\,s). Conceptually, $t^\ast_k$ acts as a discrete time-to-conflict filter analogous to optical time-to-collision in human braking~\cite{lee1976theory} and pedestrian avoidance~\cite{karamouzas2014powerlaw}. Bearings with $d_k \ge 0.8$\,m are rendered as numbered arrows of length $\min(d_k, 3\,\text{m})$ and enumerated in text alongside their clearances.
+
+\paragraph{Recovery steps and standstill warnings.}
+Lateral and backward recovery steps are offered only when LiDAR and map clearances leave room and no tracked pedestrian enters within distance $g$ either during the step or during the remaining dwell time up to $H$ (Eq.~\ref{eq:anticipate} evaluated along the step trajectory). Whenever remaining stationary would allow a tracked pedestrian to come within $g$ over horizon $H$, the prompt appends an explicit standstill collision warning. Model outputs are restricted to valid offered options via structured decoding; the fixed-rule baseline deterministically selects the offered arrow nearest the goal bearing.
+
+\paragraph{Pedestrian tracking regimes.}
+Eq.~\ref{eq:anticipate} relies on pedestrian states $(p_j, u_j)$, which we evaluate under three perception regimes: (i) \emph{ideal 360$^\circ$ tracks} from simulator state within 8\,m (an upper bound for panoramic LiDAR tracking); (ii) \emph{noisy 360$^\circ$ tracks}, injecting zero-mean Gaussian position noise ($\sigma = 0.1\,\text{m} + 2\%$ of range), velocity noise ($\sigma = 0.15$\,m/s), and 10\% random per-step drop-outs; and (iii) an \emph{onboard monocular camera tracker}, running a COCO-pretrained Faster R-CNN detector~\cite{ren2015fasterrcnn} on the head RGB stream, lifting detections to 3D via depth, and associating tracks across steps in the odometry frame.
+
+\paragraph{Modular decomposition for factorial analysis.}
+To quantify each design choice's causal contribution, we factor \PAI{} into six binary switches: (1) an avoidance-strategy \emph{prompt}; (2) faster \emph{decision rate} ($T = 0.5$\,s vs.\ $1.0$\,s, which also permits higher speed at equal clearance); (3) \emph{anticipation} ($d_k^{\text{ped}}$, 360$^\circ$ tracking, and pedestrian checks on steps and warnings); (4) \emph{clearance} (widening $w$ from $0.28$ to $0.40$\,m to accommodate swinging arms, plus $d_k^{\text{lidar}}$ and LiDAR-checked steps); (5) the roadway \emph{map} ($d_k^{\text{map}}$); and (6) recovery \emph{steps}. Unless ablated in the supplement, we fix $H = 2$\,s and $g = 0.6$\,m. Main experiments use ideal 360$^\circ$ tracks to establish controlled upper bounds; Sec.~\ref{sec:perception} replaces them with onboard tracking.

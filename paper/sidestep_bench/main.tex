@@ -1,0 +1,72 @@
+\documentclass[10pt,twocolumn,letterpaper]{article}
+
+\usepackage[T1]{fontenc}       % Times through the Type 1 fonts (XeTeX would fall back to Latin Modern)
+\usepackage[pagenumbers]{cvpr} % preprint; [review] gives the anonymous review version
+% \usepackage{cvpr}            % camera-ready version
+
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{xcolor}
+\usepackage{cuted}
+\usepackage{caption}
+\usepackage{xspace}
+\captionsetup{font=small}
+
+\definecolor{cvprblue}{rgb}{0.21,0.49,0.74}
+\usepackage[pagebackref,breaklinks,colorlinks,allcolors=cvprblue]{hyperref}
+
+\def\confName{CVPR}
+\def\confYear{2027}
+
+\newcommand{\bench}{Sidestep\xspace}
+\newcommand{\pai}{predictive affordance interface\xspace}
+\newcommand{\PAI}{PAI\xspace}
+\input{numbers/macros}
+\input{numbers/route_orca}
+\makeatletter
+\newcommand{\rows}[1]{\@@input #1 }  % table rows from a file (expandable, so \midrule works)
+\makeatother
+
+\title{Sidestep: A Closed-Loop Benchmark of Foundation Models for Humanoid Navigation Among Pedestrians}
+
+\author{Mehmet Kerem Turkcan\\
+Department of Civil Engineering \& Engineering Mechanics, Columbia University\\
+{\tt\small mkt2126@columbia.edu}}
+
+\begin{document}
+\twocolumn[{%
+\renewcommand\twocolumn[1][]{#1}%
+\maketitle
+\begin{center}
+\centering
+\captionsetup{type=figure}
+\includegraphics[width=\textwidth]{figures/teaser_scenarios.pdf}
+\captionof{figure}{\textbf{Overview of the \bench benchmark.}
+\emph{Top:} Foundation models control a simulated Unitree G1 humanoid across six procedural New York City street topologies organized into Sidewalk and Crossing setups.
+\emph{Middle (left to right):} Egocentric head-camera view with static VLMnav arrows~\cite{goetting2024vlmnav}, marking directions currently clear in depth; the same view with our \pai (\PAI), retaining only trajectories forecast to remain collision-free over $H = 2$\,s and warning of an imminent standstill collision ($1.7$\,s); top-down forecast geometry (Eqs.~\ref{eq:clear} and~\ref{eq:anticipate}), truncating candidate rays where predicted separation falls below $g = 0.6$\,m ($\times$) while keeping paths behind crossing pedestrians open; and the closed-loop realism track, where models act directly on streamed photorealistic video transfers.
+\emph{Bottom:} Summary of embodiment, sensor suite, crowd model, and paired evaluation scale.}
+\label{fig:teaser}
+\end{center}%
+}]
+
+\input{sections/abstract}
+\input{sections/intro}
+\input{sections/related}
+\input{sections/benchmark}
+\input{sections/interface}
+\input{sections/experiments}
+\input{sections/discussion}
+
+\section*{Acknowledgments}
+This research is supported by the ERC for Smart Streetscapes, funded through NSF award EEC-2133516.
+
+{\small
+\bibliographystyle{ieeenat_fullname}
+\bibliography{refs}
+}
+
+\end{document}

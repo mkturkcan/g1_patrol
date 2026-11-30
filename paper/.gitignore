@@ -1,0 +1,10 @@
+# LaTeX build files
+*.aux
+*.bbl
+*.blg
+*.brf
+*.log
+*.out
+# drafts that are not the released paper
+sidestep/
+sidestep_cvpr/

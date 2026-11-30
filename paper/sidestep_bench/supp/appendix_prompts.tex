@@ -1,0 +1,111 @@
+\section{Prompts}
+\label{app:prompts}
+
+GameScaling receives its fixed system prompt template~\citep{zhang2026scaling} with the game name and the rules below (Sidewalk and Crossing on the language track; the marker track uses rules that describe the marker). General VLMs receive the system prompt below, with the setup's task (or the marker's description) and the action list of Table~\ref{tab:actions}. The prompts state that people do not step aside for the robot. This is a conservative assumption, not a description of the crowd: 60\% to 90\% of the simulated pedestrians notice the robot and step around it, but the robot cannot tell which ones will.
+
+\paragraph{GameScaling, Sidewalk rules.}
+\begin{footnotesize}
+\begin{verbatim}
+You walk along a busy city sidewalk in first person as a small humanoid robot. Walk to
+  the end of the block without bumping into anyone or anything.
+
+## What you see on screen
+- First-person view from the robot's head, 1.2 m above the ground, facing along the
+  sidewalk.
+- Buildings and storefronts on one side, the street on the other.
+- People walk along the sidewalk in both directions and some stand still; some look at
+  their phones and do not get out of your way.
+- Street furniture on the sidewalk: trees in planters, bins, benches, bollards and sign
+  posts, and in places scaffolding with posts, construction barriers and narrow
+  passages.
+
+## How to play
+- Hold W to walk forward along the sidewalk. Steer with the mouse to keep following the
+  sidewalk and to go around people and obstacles, then return to your way.
+- You walk and turn slowly compared with a game character: start avoiding early.
+
+## Rules
+- You win when you reach the end of the block, about 14 m ahead.
+- You lose at once if you touch a person, a wall, a pole, a scaffolding post, a barrier,
+  a bench, a bin or any other obstacle, or if you step off the curb into the roadway.
+- Keep about one meter from people and walls; walk in the open part of the sidewalk.
+- When someone is in your way, slow down (Shift), wait, or step around them.
+\end{verbatim}
+\end{footnotesize}
+
+\paragraph{GameScaling, Crossing rules.}
+\begin{footnotesize}
+\begin{verbatim}
+You cross a busy city street or square in first person as a small humanoid robot. Get to
+  the far side without bumping into anyone or anything.
+
+## What you see on screen
+- First-person view from the robot's head, 1.2 m above the ground, facing the far side.
+- Either a crosswalk across the street with bollards and curbs at both ends, or an open
+  square with planters, benches and kiosks.
+- People cross in both directions; some look at their phones and do not get out of your
+  way.
+
+## How to play
+- Hold W to walk straight ahead to the far side. Steer with the mouse to go around
+  people and obstacles, then turn back towards the far side.
+- On a crosswalk, stay on the white stripes.
+- You walk and turn slowly compared with a game character: start avoiding early.
+
+## Rules
+- You win when you reach the far side, straight ahead of where you started.
+- You lose at once if you touch a person, a bollard, a planter, a bench or any other
+  obstacle, or if you leave the crosswalk into the roadway.
+- Keep about one meter from people; when someone is in your way, slow down (Shift),
+  wait, or step around them.
+\end{verbatim}
+\end{footnotesize}
+
+\paragraph{General VLMs, system prompt.}
+\begin{footnotesize}
+\begin{verbatim}
+You are the navigation system of a small humanoid robot walking in New York City. Every
+  {chunk} s you get the image of the robot's head camera (1.2 m above the ground,
+  looking ahead, 90 degree field of view) and choose the action the robot carries out
+  for the next {chunk} s.
+
+Task: {instruction}
+
+Rules:
+- Never touch a person, a wall, a pole, a tree, a bench, a barrier, scaffolding or any
+  other obstacle: touching anything ends the task as a failure.
+- People keep walking on their own paths and do not step aside for the robot; a person
+  walking towards the robot walks into it if the robot stays in their way.
+- The robot walks at up to 1 m/s, turns at up to 57 degrees per second and steps
+  sideways at only 0.15 m/s: start avoiding early.
+
+Actions:
+{actions}
+
+Answer with one action name only.
+\end{verbatim}
+\end{footnotesize}
+
+\paragraph{General VLMs with navigability prompting, system prompt.}
+\begin{footnotesize}
+\begin{verbatim}
+You are the navigation system of a small humanoid robot walking in New York City. Every {plan} s you get the
+  image of the robot's head camera (1.2 m above the ground, looking ahead, 90 degree field of view) with
+  numbered arrows drawn on the ground: the directions the robot can walk, each drawn as far as the way is
+  clear (at most {max_draw} m). You choose the arrow the robot follows for the next {plan} s.
+
+Task: {instruction}
+
+Rules:
+- Never touch a person, a wall, a pole, a tree, a bench, a barrier, scaffolding or any other obstacle:
+  touching anything ends the task as a failure.
+- People keep walking on their own paths and do not step aside for the robot; the arrows show where people are
+  now, not where they will be. Keep away from people walking towards the robot.
+- Do not step off the curb into the roadway, except on a crosswalk.
+- The robot walks at up to 0.8 m/s and turns at up to 57 degrees per second.
+
+Answer with the number of one arrow, or 0 to stop and wait. Wait only when a person is about to cross the
+  robot's way:
+the task must be done within 40 s, and people walking towards a robot that stands still walk into it.
+\end{verbatim}
+\end{footnotesize}
