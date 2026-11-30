@@ -1,0 +1,35 @@
+{
+ "subjects": [
+  {
+   "description": "Pedestrians walking and standing on the sidewalk, street furniture: trees in planters, trash bins, benches, bollards, scaffolding, construction barriers, parked cars and a crosswalk.",
+   "appearance_details": "Realistic materials: weathered brick, concrete, painted steel, glass storefronts, asphalt with painted markings; people wear everyday city clothes and move naturally.",
+   "location": "On the sidewalk ahead and on both sides, buildings along one side, the street on the other",
+   "relative_size": "Life-size, seen from about 1.2 m above the ground",
+   "orientation": "Along the sidewalk",
+   "number_of_subjects": 8
+  }
+ ],
+ "background_setting": "A busy New York City sidewalk on a clear day: brick and stone apartment buildings with storefronts and awnings, street trees, traffic lights, a two-lane street.",
+ "lighting": {
+  "conditions": "Natural daylight with a clear sky",
+  "direction": "Sun from above and to the side",
+  "shadows": "Crisp shadows of buildings, trees and people on the pavement",
+  "illumination_effect": "Bright sunlit pavement, darker shaded areas next to the buildings"
+ },
+ "aesthetics": {
+  "composition": "First-person view from a camera on the head of a small humanoid robot walking along the sidewalk",
+  "color_scheme": "Realistic city colors: red and brown brick, grey concrete, green trees, colorful clothing",
+  "mood_atmosphere": "Busy, ordinary city street",
+  "patterns": ""
+ },
+ "cinematography": {
+  "framing": "Wide",
+  "camera_angle": "Eye level of a child, slightly downward, walking forward",
+  "depth_of_field": "Deep",
+  "focus": "Sharp throughout",
+  "lens_focal_length": "Wide-angle, about 18 mm equivalent"
+ },
+ "style_medium": "Live-action video",
+ "artistic_style": "Photorealistic, documentary robot camera footage",
+ "text_and_signage_elements": []
+}
