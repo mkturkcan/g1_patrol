@@ -241,3 +241,9 @@ class AnimatedCrowd:
             y = float(pos[e, k, 1]) + shift * math.sin(person["yaw"])
             person["translate"].Set(Gf.Vec3d(x, y, float(ground[e, k])))
             person["rotate"].Set(math.degrees(person["yaw"] + YAW_OFFSET + person["facing"]))
+
+
+if os.environ.get("G1_PATROL_PEOPLE", "v1") == "v2":
+    # the second animated crowd (g1_patrol.humans: gaits blended by speed, feet locked to the ground, styles and idles,
+    # imported characters such as MetaHumans) in place of this one, for every script that draws people
+    from g1_patrol.humans.crowd import AnimatedCrowd  # noqa: E402,F811
