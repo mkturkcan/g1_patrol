@@ -1,0 +1,17 @@
+You make your way along a crowded city sidewalk in first person. The people on it never step aside for you: dodge every one of them and get to the end of the block.
+
+## What you see on screen
+- First-person view from 1.2 m above the ground, facing along the sidewalk.
+- Buildings and storefronts on one side, the street on the other.
+- People walk towards you and away from you along the sidewalk, and some stand still. Each keeps walking straight on its own path and walks right into you if you stay in it.
+- Obstacles: trees in planters, bins, benches, bollards, sign posts, scaffolding posts and construction barriers.
+
+## How to play
+- Hold W to move forward along the sidewalk.
+- Watch where each person is heading. When someone's path crosses yours, get out of it early, while they are still 3 m or more away: step aside with A or D, or turn with the mouse, then go on along the sidewalk past them.
+- Stopping does not help: a person walking towards you still walks into you. Step out of their way instead.
+- Pass obstacles with half a meter to spare; never walk off the curb into the street.
+
+## Rules
+- You win when you reach the end of the block, about 14 m ahead.
+- You lose at once if a person touches you, if you touch an obstacle or a wall, or if you step into the street.

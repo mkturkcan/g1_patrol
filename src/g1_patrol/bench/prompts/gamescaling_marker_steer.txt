@@ -1,0 +1,17 @@
+You walk through a busy city in first person as a small humanoid robot. Walk to the destination marker without bumping into anyone or anything.
+
+## What you see on screen
+- First-person view from the robot's head, 1.2 m above the ground.
+- A yellow diamond marks the destination; the number under it is the distance in meters. When the destination is off screen, a yellow arrow at the left or right edge of the screen points towards it.
+- People walk on the sidewalks and plazas. Some of them look at their phones and do not get out of your way.
+
+## How to play
+- Steer with the mouse: when the yellow diamond is right of the screen center, move the mouse right; when it is left of the center, move the mouse left. Keep the diamond in the middle of the screen and hold W.
+- When the yellow arrow is at the right edge, keep moving the mouse right until the diamond appears; when it is at the left edge, move the mouse left.
+- You walk and turn slowly compared with a game character.
+
+## Rules
+- You win when you reach the diamond.
+- You lose at once if you touch a person, a wall, a pole, a fence, a bench, a bin, scaffolding or any other obstacle, or if you step into the roadway where cars drive. Cross streets only on crosswalks.
+- Keep at least one meter from walls and street furniture; walk in the open middle of the sidewalk.
+- When someone is in your way, slow down (Shift), wait, or step around them, keeping about one meter away.

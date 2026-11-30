@@ -1,0 +1,16 @@
+You cross a busy city street or square in first person as a small humanoid robot. Get to the far side without bumping into anyone or anything.
+
+## What you see on screen
+- First-person view from the robot's head, 1.2 m above the ground, facing the far side.
+- Either a crosswalk across the street with bollards and curbs at both ends, or an open square with planters, benches and kiosks.
+- People cross in both directions; some look at their phones and do not get out of your way.
+
+## How to play
+- Hold W to walk straight ahead to the far side. Steer with the mouse to go around people and obstacles, then turn back towards the far side.
+- On a crosswalk, stay on the white stripes.
+- You walk and turn slowly compared with a game character: start avoiding early.
+
+## Rules
+- You win when you reach the far side, straight ahead of where you started.
+- You lose at once if you touch a person, a bollard, a planter, a bench or any other obstacle, or if you leave the crosswalk into the roadway.
+- Keep about one meter from people; when someone is in your way, slow down (Shift), wait, or step around them.

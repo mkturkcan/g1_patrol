@@ -1,0 +1,17 @@
+You walk along a busy city sidewalk in first person as a small humanoid robot. Walk to the end of the block without bumping into anyone or anything.
+
+## What you see on screen
+- First-person view from the robot's head, 1.2 m above the ground, facing along the sidewalk.
+- Buildings and storefronts on one side, the street on the other.
+- People walk along the sidewalk in both directions and some stand still; some look at their phones and do not get out of your way.
+- Street furniture on the sidewalk: trees in planters, bins, benches, bollards and sign posts, and in places scaffolding with posts, construction barriers and narrow passages.
+
+## How to play
+- Hold W to walk forward along the sidewalk. Steer with the mouse to keep following the sidewalk and to go around people and obstacles, then return to your way.
+- You walk and turn slowly compared with a game character: start avoiding early.
+
+## Rules
+- You win when you reach the end of the block, about 14 m ahead.
+- You lose at once if you touch a person, a wall, a pole, a scaffolding post, a barrier, a bench, a bin or any other obstacle, or if you step off the curb into the roadway.
+- Keep about one meter from people and walls; walk in the open part of the sidewalk.
+- When someone is in your way, slow down (Shift), wait, or step around them.
