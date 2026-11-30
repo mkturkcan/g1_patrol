@@ -84,3 +84,40 @@ gym.register(
         "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:G1CivicCameraDistillationRunnerCfg",
     },
 )
+
+gym.register(
+    id="G1Patrol-Navigate-NYC-GameView",
+    entry_point="isaaclab.envs:ManagerBasedRLEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.gameview_env_cfg:G1NycGameViewEnvCfg",
+        "default_agent": "rsl_rl",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:G1NycTeacherPPORunnerCfg",
+    },
+)
+
+# Sidestep's non-privileged references: the students in the game view's world (``scripts/bench/run_policy.py``). The
+# teacher's runner is registered as well, to check that these worlds play the game view's episodes.
+gym.register(
+    id="G1Patrol-Navigate-NYC-GameView-Lidar",
+    entry_point="isaaclab.envs:ManagerBasedRLEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.gameview_env_cfg:G1NycGameViewLidarEnvCfg",
+        "default_agent": "rsl_rl",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:G1NycLidarDistillationRunnerCfg",
+        "rsl_rl_teacher_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:G1NycTeacherPPORunnerCfg",
+    },
+)
+
+gym.register(
+    id="G1Patrol-Navigate-NYC-GameView-Camera",
+    entry_point="isaaclab.envs:ManagerBasedRLEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.gameview_env_cfg:G1NycGameViewCameraEnvCfg",
+        "default_agent": "rsl_rl",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:G1NycCameraDistillationRunnerCfg",
+        "rsl_rl_teacher_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:G1NycTeacherPPORunnerCfg",
+    },
+)

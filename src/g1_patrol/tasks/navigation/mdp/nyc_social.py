@@ -578,7 +578,10 @@ class SocialMixin:
         b = torch.gather(self.ped_pos, 1, other[..., None].expand(n, p, 2))
         visible = linked & (self.ped_mode != _PARKED) & torch.gather(self.ped_mode != _PARKED, 1, other)
         span = torch.linalg.norm(b - a, dim=-1)
-        limit = torch.where(self.ped_link_kind == LEASH, 2.6, torch.where(self.ped_link_kind == GROUP, 1.6, 1.4))
+        # (how far apart linked people may be and still count as together: 1.6 m and 1.4 m at the default spacings)
+        limit = torch.where(self.ped_link_kind == LEASH, 2.6, torch.where(self.ped_link_kind == GROUP,
+                                                                          self.cfg.group_spacing + 1.0,
+                                                                          self.cfg.queue_spacing + 0.65))
         visible &= span < limit
         d = _segment_distance(self.robot_pos()[:, None], a, b)
         inside = visible & (d < self.cfg.robot_radius)

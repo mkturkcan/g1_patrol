@@ -52,7 +52,7 @@ def nyc_goal_progress(env: ManagerBasedRLEnv, command_name: str, max_speed: floa
 
 def nyc_goal_reached(env: ManagerBasedRLEnv, command_name: str) -> torch.Tensor:
     s = _scenario(env, command_name)
-    return (s.goal_distance() < s.cfg.success_threshold).float()
+    return (s.success_distance() < s.cfg.success_threshold).float()
 
 
 def personal_space(env: ManagerBasedRLEnv, command_name: str, comfort_distance: float = 0.5) -> torch.Tensor:
@@ -163,7 +163,7 @@ Terminations.
 
 def nyc_goal_reached_termination(env: ManagerBasedRLEnv, command_name: str) -> torch.Tensor:
     s = _scenario(env, command_name)
-    return s.goal_distance() < s.cfg.success_threshold
+    return s.success_distance() < s.cfg.success_threshold
 
 
 def nyc_pedestrian_collision(env: ManagerBasedRLEnv, command_name: str) -> torch.Tensor:

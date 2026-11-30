@@ -200,6 +200,7 @@ class NycScenarioCommand(TrashMixin, SocialMixin, AssistMixin, CommandTerm):
 
         # who was involved in the last collision (set by the collision termination, read by evaluation)
         self.contact_ped_aware = torch.zeros(n, dtype=torch.bool, device=dev)
+        self.contact_ped_index = torch.zeros(n, dtype=torch.long, device=dev)
         self.contact_robot_approach_speed = torch.zeros(n, device=dev)
         self.contact_ped_approach_speed = torch.zeros(n, device=dev)
         self.metrics["min_ped_clearance"] = torch.full((n,), 10.0, device=dev)
@@ -282,6 +283,17 @@ class NycScenarioCommand(TrashMixin, SocialMixin, AssistMixin, CommandTerm):
     def goal_distance(self) -> torch.Tensor:
         return torch.linalg.norm(self.goal - self.robot_pos(), dim=1)
 
+    def goal_line_distance(self) -> torch.Tensor:
+        """Distance (n,) left to the line through the goal perpendicular to the start-goal direction, measured along
+        that direction (negative beyond the line)."""
+        axis = self.goal - self.start
+        length = torch.linalg.norm(axis, dim=1).clamp(min=1e-6)
+        return length - ((self.robot_pos() - self.start) * axis).sum(dim=1) / length
+
+    def success_distance(self) -> torch.Tensor:
+        """The distance (n,) that decides success: to the goal line with ``success_line``, else to the goal."""
+        return self.goal_line_distance() if self.cfg.success_line else self.goal_distance()
+
     def route_place(self) -> torch.Tensor:
         """Arc length (n,) of the robot's place along its planned route (route waypoints)."""
         return path_project(self.route_pts, self.route_cum, self.robot_pos(), self.route_s)
@@ -356,6 +368,7 @@ class NycScenarioCommand(TrashMixin, SocialMixin, AssistMixin, CommandTerm):
         k = d.argmin(dim=1)
         envs = torch.arange(self.num_envs, device=self.device)
         u = rel[envs, k] / d[envs, k].clamp(min=1e-3)[:, None]
+        self.contact_ped_index[:] = k
         self.contact_ped_aware[:] = self.ped_aware[envs, k]
         self.contact_robot_approach_speed[:] = (self.robot_vel() * u).sum(-1)
         self.contact_ped_approach_speed[:] = -(self.ped_vel[envs, k] * u).sum(-1)
@@ -482,7 +495,12 @@ class NycScenarioCommand(TrashMixin, SocialMixin, AssistMixin, CommandTerm):
         Shape (num_envs, 5 * k)."""
         rel = self.ped_pos - self.robot_pos().unsqueeze(1)
         dist = torch.linalg.norm(rel, dim=-1)
-        dist = torch.where(self.visible_peds(), dist, torch.full_like(dist, 1e3))
+        seen = self.visible_peds()
+        if self.cfg.observed_fov_deg is not None:  # analysis: only the pedestrians a forward camera could see
+            bearing = torch.atan2(rel[..., 1], rel[..., 0]) - self.robot_yaw()[:, None]
+            bearing = torch.atan2(torch.sin(bearing), torch.cos(bearing))
+            seen = seen & (bearing.abs() <= math.radians(self.cfg.observed_fov_deg) / 2)
+        dist = torch.where(seen, dist, torch.full_like(dist, 1e3))
         order = dist.argsort(dim=1)[:, :k]
         rel = torch.gather(rel, 1, order[..., None].expand(-1, -1, 2))
         robot_vel = self.robot_vel()[:, None]
@@ -693,7 +711,8 @@ class NycScenarioCommand(TrashMixin, SocialMixin, AssistMixin, CommandTerm):
         cfg, n, p, dev = self.cfg, len(env_ids), self.num_peds, self.device
         d = self.difficulty[env_ids]
         crowd = self.layout.crowd[self.tile_row[env_ids], self.tile_col[env_ids]]
-        budget = (crowd[:, 0] + (crowd[:, 1] - crowd[:, 0]) * d + torch.rand(n, device=dev) * 2 - 1).round().clamp(1, p)
+        budget = ((crowd[:, 0] + (crowd[:, 1] - crowd[:, 0]) * d) * cfg.crowd_scale + torch.rand(n, device=dev) * 2
+                  - 1).round().clamp(1, p)
         active = self.active_pedestrians(env_ids, budget)
         has_spot = (self.num_standing[env_ids] > 0)[:, None]
         standing = active & has_spot & (torch.rand(n, p, device=dev) < cfg.standing_ratio)
@@ -979,6 +998,10 @@ class NycScenarioCommandCfg(CommandTermCfg):
     resampling_time_range: tuple[float, float] = (1.0e9, 1.0e9)  # a new scenario only on reset
 
     success_threshold: float = 0.5
+    success_line: bool = False
+    """Success on reaching the line through the goal perpendicular to the start-goal direction (within
+    ``success_threshold``), anywhere along it: the end of the block or the far side, as a task in words asks; False: within
+    ``success_threshold`` of the goal itself."""
     robot_radius: float = 0.25
     footprint: tuple[float, float] | None = None
     """Half length and half width (m) of a rectangular footprint centered on the root (x forward), with corners rounded
@@ -1038,6 +1061,11 @@ class NycScenarioCommandCfg(CommandTermCfg):
     approach_spawn_clearance: float = 5.0
     """Pedestrians walking towards the robot's start never start within this distance (m) of it."""
     max_pedestrian_speed: float = 1.8
+    crowd_scale: float = 1.0
+    """Factor on each tile's pedestrian budget (an analysis condition: a denser crowd than in training)."""
+    observed_fov_deg: float | None = None
+    """Horizontal angle (deg) around the robot's heading within which the privileged pedestrian observation reports
+    pedestrians; None: all around. An analysis condition (a forward camera's field of view, without occlusion)."""
     trash_name: str | None = None
     """Scene entity (rigid object collection) of the litter items; None: no litter."""
     trash_dir: str = ""
